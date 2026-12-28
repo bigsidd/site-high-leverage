@@ -10,7 +10,7 @@ const [, , dir, scale] = process.argv;
     const o = await page.evaluate(t => FLOOR.build(t), t), w = Math.round(o.w * scale), h = Math.round(o.h * scale);
     box = { x: o.x, y: o.y, w, h };
     await page.setViewportSize({ width: w, height: h });
-    for (const l of ['back', 'front']) {
+    for (const l of ['back', 'mid', 'seats', 'front']) {
       await page.evaluate(([o, l, w, h]) => {
         document.getElementById('r').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${o.x} ${o.y} ${o.w} ${o.h}" shape-rendering="crispEdges"><defs>${o.defs}</defs>${o[l]}</svg>`;
       }, [o, l, w, h]);

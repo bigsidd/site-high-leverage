@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Investment Committee</title>
-<meta name="description" content="Eight AI agents research US stocks for me, and one of them, from a different AI company, checks the work. A personal project. The write-up is coming.">
+<meta name="description" content="Eight AI agents research US stocks for me. Seven run on Claude, and one runs on ChatGPT and checks the others. A personal project.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="I'm building an AI investment committee">
-<meta property="og:description" content="Eight AI agents research US stocks for me, and one of them, from a different AI company, checks the work. The write-up is coming.">
+<meta property="og:description" content="Eight AI agents research US stocks for me. Seven run on Claude, and one runs on ChatGPT and checks the others.">
 <meta property="og:url" content="https://research.siddharthshah.me/">
-<meta property="og:image" content="https://research.siddharthshah.me/assets/og.png?v=59134893">
+<meta property="og:image" content="https://research.siddharthshah.me/assets/og.png?v=b1f9825c">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A pixel-art office at night, cut away to show eight people working at their desks on two floors.">
@@ -17,65 +17,85 @@
 <link rel="icon" href="assets/favicon.svg?v=1deb320a" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/jersey-10.woff2?v=c0e609bc" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/fonts.css?v=c2e9a259">
-<link rel="stylesheet" href="assets/home.css?v=fd030fa0">
+<link rel="stylesheet" href="assets/home.css?v=dfa22565">
 <script>(function (h) { document.documentElement.dataset.sky = h >= 7 && h < 17 ? 'day' : h >= 5.5 && h < 19.5 ? 'dusk' : 'night'; })(new Date().getHours() + new Date().getMinutes() / 60);</script>
 </head>
 <body>
 <a class="skip" href="#committee">Skip to the committee</a>
-<header>
-  <p class="name">Investment Committee</p>
-  <p class="times"><span>Your time <time id="t-you"></time></span> <span>Sidd&rsquo;s time in Bengaluru <time id="t-sidd"></time></span></p>
-</header>
-<main>
-  <section class="hero" aria-labelledby="h">
-    <div class="say">
-      <h1 id="h">I&rsquo;m building an AI investment committee.</h1>
-      <p>Eight AI agents research US stocks for me. One of them comes from a different AI company, and its job is to check the others&rsquo; work and send it back when it&rsquo;s wrong. I make the decisions.</p>
-      <p>It&rsquo;s running, and I&rsquo;m still fixing things. I&rsquo;ll write it up when it&rsquo;s earned it.</p>
-      <p><a class="btn" href="https://www.linkedin.com/in/iamsiddharthshah">Connect with me on LinkedIn</a></p>
-    </div>
+<div class="top" id="top">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <header>
+    <p class="name">Investment Committee</p>
+    <p class="times"><span>You <time id="t-you"></time></span> <span>Sidd in <span id="town">Los Angeles</span> <time id="t-sidd"></time></span></p>
+  </header>
+  <main class="hero">
+    <h1>I&rsquo;m building an AI investment committee.</h1>
     <figure>
       <div class="view" id="view">
-        <canvas id="office" role="img" aria-label="A two-floor office, cut away. Downstairs, five analysts sit at their desks, the risk manager sits at the foot of the stairs, and the reviewer works in a separate glass room. Upstairs, the portfolio manager sits in the meeting room and Sidd has the corner office. A memo moves from desk to desk."></canvas>
+        <canvas id="office" role="img" aria-label="A two-floor office, cut away. Downstairs, five analysts sit at their desks, the risk manager sits near the stairs, and the reviewer works in a separate glass room. Upstairs, the portfolio manager sits in the meeting room and Sidd has the corner office. They carry a memo from desk to desk."></canvas>
         <span id="tag" aria-hidden="true"></span>
+        <div id="who" role="group" aria-labelledby="who-name" tabindex="-1" hidden>
+          <canvas id="who-face" aria-hidden="true"></canvas>
+          <div><p id="who-name"></p><p id="who-runs"></p></div>
+          <p id="who-does"></p>
+          <button type="button" id="who-shut" aria-label="Close">&times;</button>
+        </div>
       </div>
       <figcaption>
         <p id="cap">How a case moves through the office.</p>
-        <div><button type="button" id="pause">Pause</button><button type="button" id="lights">Turn the lights on</button></div>
+        <p id="hint"><span class="mouse">Click</span><span class="touch">Tap</span> anyone to see what they do.</p>
+        <div class="stages" role="group" aria-label="Jump to a step"><button type="button" data-stage="0">Research</button><button type="button" data-stage="1">Risk</button><button type="button" data-stage="2">Memo</button><button type="button" data-stage="3">Review</button><button type="button" data-stage="4">Decision</button></div>
+        <div class="tools"><button type="button" id="pause">Pause</button><button type="button" id="lights">See it at night</button></div>
       </figcaption>
     </figure>
-  </section>
-  <canvas class="skyline" id="skyline" aria-hidden="true"></canvas>
-  <div class="ground">
-    <section id="committee" aria-labelledby="c">
-      <h2 id="c">Who&rsquo;s on it</h2>
-      <p class="intro">Each seat is an AI agent with one question to answer. Seven run on Claude. The reviewer runs on ChatGPT, so it can catch what Claude would let through.</p>
-      <ul class="seats">
-        <li><canvas data-who="value"></canvas><h3>Value analyst</h3><p>What protects this business, and what is it worth?</p></li>
-        <li><canvas data-who="growth"></canvas><h3>Growth analyst</h3><p>How big can it get, and does the growth pay for itself?</p></li>
-        <li><canvas data-who="fundamentals"></canvas><h3>Fundamentals analyst</h3><p>Do the financial statements hold up?</p></li>
-        <li><canvas data-who="sentiment"></canvas><h3>Sentiment analyst</h3><p>What are the news, the insiders and the big funds saying?</p></li>
-        <li><canvas data-who="technical"></canvas><h3>Technical analyst</h3><p>What is the share price doing?</p></li>
-        <li><canvas data-who="risk"></canvas><h3>Risk manager</h3><p>Where do the five disagree, and what could go wrong?</p></li>
-        <li><canvas data-who="pm"></canvas><h3>Portfolio manager</h3><p>Given all of that, what should Sidd do?</p></li>
-        <li class="out"><canvas data-who="reviewer"></canvas><h3>Reviewer</h3><p>Is any of this wrong?</p></li>
+    <div class="say">
+      <p>I&rsquo;m Sidd. Eight AI agents research US stocks for me. Seven run on Claude. The eighth runs on ChatGPT, and its job is to check the others&rsquo; work and send it back when it&rsquo;s wrong. I make the decisions.</p>
+      <p>It&rsquo;s running, and I&rsquo;m still fixing things. I&rsquo;ll write about it once it works properly.</p>
+      <p><a class="btn" href="https://www.linkedin.com/in/iamsiddharthshah">Connect with me on LinkedIn</a></p>
+    </div>
+  </main>
+</div>
+<div class="ground">
+  <section id="committee" aria-labelledby="c">
+    <h2 id="c">Who&rsquo;s on it</h2>
+    <p class="intro">Each agent has one question to answer. Pick a face to find them in the office.</p>
+    <div class="flow">
+      <ul class="five">
+        <li><button type="button" class="face" data-find="value" aria-label="Find the value analyst in the office"><canvas data-who="value" aria-hidden="true"></canvas></button><div><h3>Value analyst</h3><p>What protects this business, and what is it worth?</p></div></li>
+        <li><button type="button" class="face" data-find="growth" aria-label="Find the growth analyst in the office"><canvas data-who="growth" aria-hidden="true"></canvas></button><div><h3>Growth analyst</h3><p>How big can it get, and does the growth pay for itself?</p></div></li>
+        <li><button type="button" class="face" data-find="fundamentals" aria-label="Find the fundamentals analyst in the office"><canvas data-who="fundamentals" aria-hidden="true"></canvas></button><div><h3>Fundamentals analyst</h3><p>Do the financial statements hold up?</p></div></li>
+        <li><button type="button" class="face" data-find="sentiment" aria-label="Find the sentiment analyst in the office"><canvas data-who="sentiment" aria-hidden="true"></canvas></button><div><h3>Sentiment analyst</h3><p>What are the news, the insiders and the big funds saying?</p></div></li>
+        <li><button type="button" class="face" data-find="technical" aria-label="Find the technical analyst in the office"><canvas data-who="technical" aria-hidden="true"></canvas></button><div><h3>Technical analyst</h3><p>What do the price, volume and momentum say?</p></div></li>
       </ul>
-    </section>
-    <section aria-labelledby="r">
-      <h2 id="r">House rules</h2>
-      <dl class="rules">
-        <div><dt>The agents can&rsquo;t trade</dt><dd>They have no access to a brokerage account. They write research, and I decide what happens next.</dd></div>
-        <div><dt>The reviewer works for me</dt><dd>It doesn&rsquo;t report to the portfolio manager, and it goes back to the original sources instead of trusting the memo.</dd></div>
-        <div><dt>A fixed memo gets reviewed again</dt><dd>A pass only counts for the exact version the reviewer read.</dd></div>
-        <div><dt>No stock picks on this site</dt><dd>It will show how the committee works. It won&rsquo;t tell you what to buy.</dd></div>
-      </dl>
-    </section>
-    <footer>
-      <p>A personal project by <a href="https://siddharthshah.me">Siddharth Shah</a>. Research only, not investment advice. The office is an illustration, not a live feed.</p>
-    </footer>
-  </div>
-</main>
-<script src="assets/people.js?v=267a5161"></script>
-<script src="assets/home.js?v=af9245c3"></script>
+      <ul class="one risk">
+        <li><button type="button" class="face" data-find="risk" aria-label="Find the risk manager in the office"><canvas data-who="risk" aria-hidden="true"></canvas></button><div><h3>Risk manager</h3><p>Where do the five disagree, and what could go wrong?</p></div></li>
+      </ul>
+      <ul class="one pm">
+        <li><button type="button" class="face" data-find="pm" aria-label="Find the portfolio manager in the office"><canvas data-who="pm" aria-hidden="true"></canvas></button><div><h3>Portfolio manager</h3><p>Given all of that, what should Sidd do?</p></div></li>
+      </ul>
+      <ul class="one reviewer">
+        <li><button type="button" class="face" data-find="reviewer" aria-label="Find the reviewer in the office"><canvas data-who="reviewer" aria-hidden="true"></canvas></button><div><h3>Reviewer</h3><p>Is any of this wrong?</p><p class="why">It&rsquo;s from another company because a second Claude might miss the same mistakes.</p></div></li>
+      </ul>
+      <p class="again"><span>Sent back if it&rsquo;s wrong</span></p>
+      <ul class="one sidd">
+        <li><button type="button" class="face" data-find="sidd" aria-label="Find Sidd in the office"><canvas data-who="sidd" aria-hidden="true"></canvas></button><div><h3>Sidd</h3><p>Do I agree?</p></div></li>
+      </ul>
+    </div>
+  </section>
+  <section aria-labelledby="r" class="notice">
+    <h2 id="r">House rules</h2>
+    <dl>
+      <div><dt>The agents can&rsquo;t trade</dt><dd>They have no access to a brokerage account. They write research and stop there.</dd></div>
+      <div><dt>The reviewer works for me</dt><dd>It doesn&rsquo;t report to the portfolio manager, and it reads the original sources instead of trusting the memo.</dd></div>
+      <div><dt>A fixed memo gets reviewed again</dt><dd>A pass only counts for the exact version the reviewer read.</dd></div>
+      <div><dt>No stock picks on this site</dt><dd>It will show how the committee works. It won&rsquo;t tell you what to buy.</dd></div>
+    </dl>
+  </section>
+  <footer>
+    <p>A personal project by <a href="https://siddharthshah.me">Siddharth Shah</a>. Research only, not investment advice. The office is an illustration, not a live feed.</p>
+  </footer>
+</div>
+<script src="assets/people.js?v=18f8b045"></script>
+<script src="assets/home.js?v=339d6e40"></script>
 </body>
 </html>

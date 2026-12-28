@@ -8,16 +8,16 @@ The page shows how the committee works. It carries no stock picks, results or ac
 
 ## What's on the page
 
-- **The office.** A memo moves from the analysts to risk, to the portfolio manager, to the reviewer (who fails it once) and to me. The page is day, dusk or night by the visitor's own clock, and my chair is empty when it's late where I am.
-- **Who's on it.** The eight seats and the question each one answers.
+- **The office.** People carry a memo from the analysts to risk, to the portfolio manager, to the reviewer (who fails it once) and to me. Click anyone to see what they do. The page is day, dusk or night by the visitor's own clock, and my chair is empty when it's late where I am.
+- **Who's on it.** The route a case takes, and the question each seat answers.
 - **House rules.** What the agents can't do.
 
 ## Layout
 
 - `docs/` is the published site. GitHub Pages serves only this folder.
-- `docs/assets/home.js` runs the office. My time zone and desk hours are the first line of code in it (`ZONE`, `AWAKE`).
+- `docs/assets/home.js` runs the office. My clock follows the city my phone reports, a big city only, through the small service at `WHERE`. Without an answer it says Los Angeles. My desk hours are `AWAKE`.
 - `docs/assets/people.js` draws the people, pixel by pixel.
-- `docs/assets/office/` holds the rendered building: a layer behind the people and a layer in front, for each time of day.
+- `docs/assets/office/` holds the rendered building in four layers, far to near, for each time of day. `home.js` draws the people between them.
 - `tools/office/` renders that building (`render.py`) and the link preview (`og.js`). Neither ships.
 
 ## Run it locally
@@ -36,7 +36,7 @@ Every asset URL carries `?v=` and a content hash, because Pages caches files for
 
 ## Built with
 
-- Static HTML, CSS and plain JavaScript. No framework, no build step, no trackers, no third-party requests.
+- Static HTML, CSS and plain JavaScript. No framework, no build step, no trackers. The one outside request is for my current city.
 - Original art, drawn in code.
 - Self-hosted fonts under the SIL Open Font License 1.1: Jersey 10 and Public Sans.
 

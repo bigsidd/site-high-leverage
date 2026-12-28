@@ -1,7 +1,10 @@
 /* The office, drawn as one isometric cutaway from floor coordinates (1 unit is about half a metre).
    Build-time only: render.py turns it into the pixel PNGs in docs/assets/office/. The page never loads this file.
-   It draws two layers. "back" is the building and everything behind a seated person. "front" is what stands
-   between them and us: their desk, the glass and the rail. home.js draws the people in between. */
+   It draws four layers, far to near, and home.js draws the people in between:
+   back  = the building and everything behind the first row of people
+   mid   = the desks of the first row and of risk (people walking the aisle pass in front of these)
+   seats = the chairs of the second row (people walking the aisle pass behind these)
+   front = everything nearer: the second row of desks, the reviewer's room, the rooms' glass, the stair rail */
 (function () {
   var S = 18, C = 0.8660254, W = 44, D = 23.4, MZ = 6.2, MD = 9, H = 12.4; // two storeys: a mezzanine (y 0..MD) over a double-height floor
 
@@ -18,7 +21,7 @@
 
   var items = [], L0 = 0; // L0 is the draw layer: under the mezzanine, the mezzanine, then the open floor in front
   function add(k, s) { items.push({ k: L0 + k, s: s }); }
-  function front(k, s) { items.push({ k: L0 + k, s: s, f: 1 }); }
+  function front(k, s, layer) { items.push({ k: L0 + k, s: s, f: layer || 'front' }); }
 
   // box: three visible faces. Light comes through the window wall, so the +x face is the darkest.
   function box(x, y, z, w, d, h, top, o) {
@@ -51,23 +54,23 @@
     zSrv: '#D6D4CE', zCom: '#CFC3B0', zSidd: '#C9B79C', zLobby: '#DCD2C1', brand: '#2B2925', brandRule: '#9C8F7A',
     // morning sky over a cool city; dark mode swaps in a night sky and lets the lit windows carry the scene
     plate: '#3D7BE0', visor: '#E6F0FF', modelBody: '#2E3542', casing: '#22262E',
-    night: 0, glassOp: 0.26,
+    night: 0, glassOp: 0.26, lampPool: '#FFCF7A', doorFrame: '#2E333C',
     mezz: '#D2BFA3', mezzLine: '#C4B092', mezzFront: '#3F3A33', mezzSide: '#2F2B26', under: '#3a2a18', rug: '#D9CDB9', rugEdge: '#C8BBA4',
     slat: '#5B3F2B', slatLine: '#4A3222', brass: '#E3C27E', recordWall: '#2E3036', slot: '#4A4D55', book: ['#7A3B2E', '#2B3A55', '#5E6F63', '#C9A45C', '#8A6A4A', '#4A4F58', '#B9785A'],
     sofa: '#56636B', sofaDk: '#434E55',
-    sky: ['#B9C9D6', '#C4CFD6', '#CCD5DA', '#D6DAD9', '#DCDDD9', '#E6E2D8'],
-    cityTop: ['#A6B1BD', '#C3CAD1'], cityL: ['#7E8B9B', '#AEB8C3'], cityR: ['#6D7A8B', '#A2ADB9'], lit: 0.05, litC: '#FFE9B8', shaft: 0.12, glow: '#9FE3D8'
+    sky: ['#8FC0E2', '#9CC8E6', '#AAD0E9', '#B9D9EC', '#C9E1EE', '#D9E9EF', '#E8EFEE'],
+    city: ['#A9C2D6', '#86A3BE', '#5F7F9F'], litN: [0.3, 0.45, 0.55], litC: ['#BCD0E0', '#A6C0D6', '#86A6C4'], shaft: 0.12, glow: '#9FE3D8'
   };
-  // night: a blue building, with the warmth kept for lamps, desks and windows
+  // night: blue rooms, lighter than the sky outside, with the warmth kept for lamps, desks and windows
   var KD = {
-    floor: '#2B3358', floorLine: '#333C64', slab: '#151A36', wall: '#2F3860', wallTrim: '#262E52', desk: '#6A6F92',
-    slabL: '#12162F', slabR: '#0D1126', wallBack: '#29315A', cap: '#0B0E20', capSide: '#090C1B', leg: '#454C74',
-    zSrv: '#243A5C', zCom: '#4A3F5C', zSidd: '#54435A', zLobby: '#323B66', brand: '#E9E1D3', brandRule: '#6B6152', paper: '#EFE6D2',
-    night: 1, glassOp: 0.09, modelBody: '#3A4456', casing: '#14171C',
-    mezz: '#373C64', mezzLine: '#40466F', mezzFront: '#0E1228', mezzSide: '#0A0D1F', under: '#000010', rug: '#353D6B', rugEdge: '#434C7E',
-    slat: '#4A2F35', slatLine: '#382329', recordWall: '#171B38', slot: '#3A3D44', sofa: '#4A5A86', sofaDk: '#30383D',
-    sky: ['#0F1433', '#141A40', '#1C224E', '#282C5E', '#38376E', '#4F4680'],
-    cityTop: ['#2B3264', '#3B4276'], cityL: ['#1B214A', '#2A3060'], cityR: ['#151A3D', '#232955'], lit: 0.5, litC: '#FFD27A', shaft: 0, glow: '#3FA7B8'
+    floor: '#39437A', floorLine: '#424D88', slab: '#151A36', wall: '#424C88', wallTrim: '#30396C', desk: '#8F95BC',
+    slabL: '#1D2450', slabR: '#141A3D', wallBack: '#3A447C', cap: '#0B0E20', capSide: '#10142E', leg: '#59608C',
+    zSrv: '#243A5C', zCom: '#5D4B74', zSidd: '#6A4F70', zLobby: '#434E8C', brand: '#E9E1D3', brandRule: '#6B6152', paper: '#FFF3D9',
+    night: 1, glassOp: 0.1, modelBody: '#3A4456', casing: '#14171C', lampPool: '#FFB85C', doorFrame: '#A9B4E6',
+    mezz: '#464E86', mezzLine: '#505994', mezzFront: '#0B0E20', mezzSide: '#080A18', under: '#000010', rug: '#48528F', rugEdge: '#5A65A8',
+    slat: '#5A3640', slatLine: '#452A35', recordWall: '#171B38', slot: '#3A3D44', sofa: '#5468A0', sofaDk: '#30383D',
+    sky: ['#12163C', '#191D4C', '#262560', '#3D2F74', '#5E3C84', '#8A4B8C', '#B9628A'],
+    city: ['#4A3C7E', '#2A2A63', '#141838'], litN: [0.16, 0.34, 0.42], litC: ['#C98BA0', '#FFC56B', '#FFE0A0'], shaft: 0, glow: '#3FA7B8'
   };
   var KL = {};
   KD.plate = '#4C8BEF'; KD.visor = '#EAF2FF';
@@ -75,8 +78,9 @@
   // dusk: the day palette with a low orange sun, lamps coming on across the city
   var KS = {}; for (kk in KL) KS[kk] = KL[kk];
   ['floor', 'floorLine', 'wall', 'wallBack', 'wallTrim', 'mezz', 'mezzLine', 'zSrv', 'zCom', 'zSidd', 'zLobby', 'rug', 'rugEdge', 'paper', 'desk'].forEach(function (k) { KS[k] = mix(KL[k], '#C8703F', 0.24); });
-  KS.sky = ['#6A5A8C', '#8E6A94', '#B87A8E', '#DB8D7C', '#EFA66F', '#F7C47A']; KS.cityTop = ['#5B4A70', '#8A6480']; KS.cityL = ['#4A3C62', '#775674']; KS.cityR = ['#3D3155', '#684B6B'];
-  KS.lit = 0.22; KS.litC = '#FFD98A'; KS.shaft = 0.2; KS.sun = '#FF9A4D'; KS.night = 0.5;
+  KS.sky = ['#6A5A9C', '#8E6AA4', '#B87A9E', '#DB8D8C', '#F2A070', '#FBB968', '#FFD585'];
+  KS.city = ['#B07796', '#7D5385', '#4A3468']; KS.litN = [0.14, 0.24, 0.3]; KS.litC = ['#F3B08C', '#FFCF7A', '#FFE0A0'];
+  KS.shaft = 0.2; KS.sun = '#FF9A4D'; KS.night = 0.5;
   function theme(t) { var src = t === 'night' ? KD : t === 'dusk' ? KS : KL; for (var k in src) K[k] = src[k]; K.sun = t === 'dusk' ? KS.sun : '#FFE2A8'; }
 
   // ---------- pieces ----------
@@ -138,19 +142,20 @@
     o = o || {};
     var s = '', q = function (u, z) { return axis === 'x' ? [u, at, z] : [at, u, z]; };
     var doorA = o.door ? o.door[0] : null, doorB = o.door ? o.door[1] : null;
-    s += poly([q(a0, 0), q(a1, 0), q(a1, h), q(a0, h)], o.tint || K.glass, ' opacity="' + K.glassOp + '"');
+    var dh = 3.5, pane = function (u0, u1, z0) { s += poly([q(u0, z0), q(u1, z0), q(u1, h), q(u0, h)], o.tint || K.glass, ' opacity="' + K.glassOp + '"'); };
+    if (o.door) { pane(a0, doorA, 0); pane(doorA, doorB, dh); pane(doorB, a1, 0); } else pane(a0, a1, 0);
     // one or two glints per wall, placed at random so the rooms don't share a rhythm
     var n = 1 + (rnd() < 0.5 ? 1 : 0);
-    for (var g = 0; g < n; g++) { var u = a0 + 0.5 + rnd() * (a1 - a0 - 2.2), wd = 0.25 + rnd() * 0.3; s += poly([q(u, 0.5), q(u + wd, 0.5), q(u + wd + 1.0, h - 0.6), q(u + 1.0, h - 0.6)], '#ffffff', ' opacity="0.10"'); }
+    for (var g = 0; g < n; g++) { var u = a0 + 0.5 + rnd() * (a1 - a0 - 2.2), wd = 0.25 + rnd() * 0.3; if (o.door && u + 1.6 > doorA && u < doorB) continue; s += poly([q(u, 0.5), q(u + wd, 0.5), q(u + wd + 1.0, h - 0.6), q(u + 1.0, h - 0.6)], '#ffffff', ' opacity="0.10"'); }
     var thin = o.rail ? ' vector-effect="non-scaling-stroke"' : '';
     var line = function (A, B, w, c) { var p1 = Q.apply(null, A), p2 = Q.apply(null, B); return '<line x1="' + f1(p1[0]) + '" y1="' + f1(p1[1]) + '" x2="' + f1(p2[0]) + '" y2="' + f1(p2[1]) + '" stroke="' + (c || K.frame) + '" stroke-width="' + (o.rail ? Math.min(w, 1.25) : w) + '" stroke-linecap="round"' + thin + '/>'; };
-    s += line(q(a0, h), q(a1, h), 2.2) + line(q(a0, 0.02), q(a1, 0.02), 1.6);
+    s += line(q(a0, h), q(a1, h), 2.2) + (o.door ? line(q(a0, 0.02), q(doorA, 0.02), 1.6) + line(q(doorB, 0.02), q(a1, 0.02), 1.6) : line(q(a0, 0.02), q(a1, 0.02), 1.6));
     for (var m = a0; m <= a1 + 0.01; m += o.step || 2.4) {
       var mm = Math.min(m, a1);
       if (doorA !== null && mm > doorA && mm < doorB) continue;
       s += line(q(mm, 0), q(mm, h), 1.2, '#6b7079');
     }
-    if (o.door) { s += line(q(doorA, 0), q(doorA, h), 1.6) + line(q(doorB, 0), q(doorB, h), 1.6); }
+    if (o.door) [[q(doorA, 0), q(doorA, dh)], [q(doorB, 0), q(doorB, dh)], [q(doorA, dh), q(doorB, dh)]].forEach(function (e) { s += line(e[0], e[1], 3.4, K.doorFrame); });
     s += line(q(a0, h), q(a1, h), 0.8, '#ffffff');
     return s;
   }
@@ -188,9 +193,10 @@
     return poly([[a[0], a[1], z], [b[0], b[1], z], [b[0] + dir[0] * 0.7, b[1] + dir[1] * 0.7, z], [a[0] + dir[0] * 0.7, a[1] + dir[1] * 0.7, z]], 'url(#' + id + ')');
   }
   var AOD = '';
-  function glow(x, y, z, r, warm, op) { // a pool of light, only after dark
+  function glow(x, y, z, r, warm, op) { // a pool of light, only after dark: a solid middle and a dithered edge
     if (!K.night) return '';
-    var p = Q(x, y, z); return '<ellipse cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" rx="' + f1(r * S * 1.22) + '" ry="' + f1(r * S * 0.71) + '" fill="url(#' + (warm ? 'fl-warm' : 'fl-cool') + ')" opacity="' + (op || 1) + '"/>';
+    var p = Q(x, y, z), k = (op || 1) * (K.night === 1 ? 1 : 0.6) * (warm ? 0.36 : 0.2);
+    return [[1, 'url(#fl-dither-' + (warm ? 'w' : 'c') + ')'], [0.68, warm ? K.lampPool : '#79B4F2']].map(function (m) { return '<ellipse cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" rx="' + f1(r * m[0] * S * 1.22) + '" ry="' + f1(r * m[0] * S * 0.71) + '" fill="' + m[1] + '" opacity="' + k.toFixed(3) + '"/>'; }).join('');
   }
 
   // ---------- the build ----------
@@ -201,34 +207,39 @@
     // the window wall runs both storeys: back wall y=0, x 7..44
     var WX0 = 7, Z0 = 0.55, Z1 = H - 0.5;
     defs += '<clipPath id="fl-win"><polygon points="' + pts([[WX0, 0, Z0], [W, 0, Z0], [W, 0, Z1], [WX0, 0, Z1]]) + '"/></clipPath>';
-    defs += '<radialGradient id="fl-warm"><stop offset="0" stop-color="' + (t === 'night' ? '#FF9A3C' : '#FFCF7A') + '" stop-opacity="' + (t === 'night' ? 0.62 : 0.5) + '"/><stop offset="1" stop-color="' + (t === 'night' ? '#FF9A3C' : '#FFCF7A') + '" stop-opacity="0"/></radialGradient><radialGradient id="fl-cool"><stop offset="0" stop-color="#8EC5FF" stop-opacity="0.38"/><stop offset="1" stop-color="#8EC5FF" stop-opacity="0"/></radialGradient>';
+    // checkerboards of single art pixels (an art pixel is 1 / 0.6 scene units), lined up with the scene's corner
+    [['w', K.lampPool], ['c', '#79B4F2']].forEach(function (d) { var q = 1 / 0.6; defs += '<pattern id="fl-dither-' + d[0] + '" patternUnits="userSpaceOnUse" x="' + (P(0, D, 0)[0] - 0.4 * C * S - 8) + '" y="' + (P(0, 0, H)[1] - 16) + '" width="' + 2 * q + '" height="' + 2 * q + '"><rect width="' + q + '" height="' + q + '" fill="' + d[1] + '"/><rect x="' + q + '" y="' + q + '" width="' + q + '" height="' + q + '" fill="' + d[1] + '"/></pattern>'; });
     defs += '<clipPath id="fl-gf"><polygon points="' + pts([[0, MD, 0], [W, MD, 0], [W, D, 0], [0, D, 0]]) + '"/></clipPath>';
     defs += '<clipPath id="fl-mz"><polygon points="' + pts([[0, 0, MZ], [W, 0, MZ], [W, MD, MZ], [0, MD, MZ]]) + '"/></clipPath>';
 
     // ---------- sky and city ----------
-    var city = '';
-    K.sky.forEach(function (c, i) {
-      var t0 = Z1 + 0.6 - i * 1.9, t1 = t0 - 1.9 - (i === K.sky.length - 1 ? 6 : 0);
-      city += poly([[WX0 - 4, 0, t0], [W + 4, 0, t0], [W + 4, 0, t1], [WX0 - 4, 0, t1]], c);
-    });
-    var bl = [];
-    for (var by = -60; by <= -7; by += 3.2) {
-      for (var u = -2; u < 52; u += 2.2 + rnd() * 3.4) {
-        var bx = by + u, w = 1.6 + rnd() * 2.6, d = 1.6 + rnd() * 2.6;
-        var tall = rnd() < 0.1, q = tall ? 3.6 + rnd() * 2.0 : 1.2 + rnd() * 1.8;
-        bl.push({ x: bx, y: by + rnd() * 1.2, w: w, d: d, top: by + q + MZ + 0.4 });
-      }
+    // Flat towers on the plane of the window wall, in three depths. Everything lands on whole art pixels.
+    var city = '', marked = 0, n = K.sky.length, px = 1 / (C * S * 0.6), pz = 1 / (S * 0.6); // one art pixel along the wall, and up it
+    var flat = function (x0, x1, z0, z1, c) { return poly([[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]], c); };
+    K.sky.forEach(function (c, i) { var t0 = Z1 + 0.2 - i * 0.92; city += flat(WX0 - 1, W + 1, i === n - 1 ? -1 : t0 - 0.95, t0, c); });
+    if (t === 'night') { // a few stars, and a moon over the corner office
+      for (var si = 0; si < 26; si++) { var sx0 = WX0 + rnd() * (W - WX0), sz0 = Z1 - 0.2 - rnd() * 2.6; city += flat(sx0, sx0 + px, sz0 - pz, sz0, si % 4 ? '#8E8FC8' : '#F4F1EA'); }
     }
-    bl.sort(function (m, n) { return (m.x + m.y) - (n.x + n.y); });
-    bl.forEach(function (B) {
-      var far = Math.min(1, Math.max(0, (-B.y - 7) / 53));
-      var band = Math.min(2, Math.floor(far * 3)), haze = band * 0.22, sk = K.sky[K.sky.length - 2]; // three depth layers, each a step closer to the sky
-      var top = mix(mix(K.cityTop[0], K.cityTop[1], band / 2), sk, haze), L = mix(mix(K.cityL[0], K.cityL[1], band / 2), sk, haze), R = mix(mix(K.cityR[0], K.cityR[1], band / 2), sk, haze);
-      city += box(B.x, B.y, B.top - 40, B.w, B.d, 40, top, { left: L, right: R });
-      if (far < 0.75) {
-        for (var wz = B.top - 0.5; wz > B.top - 6; wz -= 0.55) for (var wu = 0.3; wu < B.w - 0.3; wu += 0.5) {
-          if (rnd() < K.lit) city += poly([[B.x + wu, B.y + B.d + 0.01, wz], [B.x + wu + 0.22, B.y + B.d + 0.01, wz], [B.x + wu + 0.22, B.y + B.d + 0.01, wz - 0.28], [B.x + wu, B.y + B.d + 0.01, wz - 0.28]], K.litC, ' opacity="' + (0.95 - far * 0.6) + '"');
+    // width, height range, gap, window pitch across and up, window size
+    [{ w: [10, 20], h: [2.2, 3.6], gap: 0, px: 3, pz: 3, ww: 1, wh: 1 }, { w: [14, 24], h: [1.6, 3.9], gap: 5, px: 4, pz: 4, ww: 1, wh: 2 }, { w: [18, 30], h: [0.7, 2.5], gap: 20, px: 5, pz: 5, ww: 2, wh: 2 }].forEach(function (L, li) {
+      for (var u = WX0 - rnd() * 1.5; u < W;) {
+        var bw = Math.round(L.w[0] + rnd() * (L.w[1] - L.w[0])), top = MZ + L.h[0] + Math.pow(rnd(), 1.4) * (L.h[1] - L.h[0]), c = K.city[li], x1 = u + bw * px;
+        city += flat(u, x1, -1, top, c);
+        var shape = rnd();
+        if (shape < 0.3) city += flat(u + 3 * px, x1 - 3 * px, top, top + 4 * pz, c) + flat(u + bw / 2 * px, u + (bw / 2 + 1) * px, top, top + 11 * pz, c); // setback and mast
+        else if (shape < 0.5) city += flat(u, u + bw * 0.5 * px, top, top + 5 * pz, c);
+        city += flat(u, u + px, -1, top, mix(c, K.sky[n - 1], 0.22)); // the edge that catches the glow
+        var hot = rnd() < 0.2 ? 1.5 : rnd() < 0.3 ? 0.25 : 1; // some towers are busy, some have gone home
+        for (var wz = top - 2 * pz; wz > 0.5; wz -= L.pz * pz) {
+          var row = rnd() < 0.07 ? 0.95 : K.litN[li] * hot; // now and then a whole floor is on
+          for (var wu = 2; wu < bw - L.ww - 0.5; wu += L.px) if (rnd() < row) city += flat(u + wu * px, u + (wu + L.ww) * px, wz - L.wh * pz, wz, rnd() < 0.22 ? mix(K.litC[li], c, 0.5) : K.litC[li]);
         }
+        if (li === 1 && !marked && u > 27) { // the landmark: home.js blinks a red light on its mast (BEACON)
+          marked = 1; var q0 = 28.4;
+          city += flat(q0, q0 + 13 * px, -1, 9.9, c) + flat(q0 + 2 * px, q0 + 11 * px, 9.9, 10.35, c) + flat(q0 + 4 * px, q0 + 9 * px, 10.35, 10.7, c) + flat(q0 + 6 * px, q0 + 7 * px, 10.7, 11.5, c) + flat(q0, q0 + px, -1, 9.9, mix(c, K.sky[n - 1], 0.4));
+          for (var qz = 9.7; qz > 6; qz -= 3 * pz) for (var qx = 2; qx < 11; qx += 2) if (rnd() < 0.62) city += flat(q0 + qx * px, q0 + (qx + 1) * px, qz - pz, qz, K.litC[2]);
+        }
+        u = x1 + (rnd() < 0.5 ? L.gap * rnd() * px * 2 : L.gap * 0.2 * px);
       }
     });
     back += '<g clip-path="url(#fl-win)">' + city + '</g>';
@@ -277,11 +288,15 @@
       for (var lz = 0.5; lz < 3.6; lz += 0.36) for (var lx = 0.15; lx < 1.2; lx += 0.28) if ((r * 5 + lz * 10 + lx * 17) % 3 < 2.1) rk += poly([[rx + lx, 6.605, lz], [rx + lx + 0.12, 6.605, lz], [rx + lx + 0.12, 6.605, lz + 0.08], [rx + lx, 6.605, lz + 0.08]], (lz * 10 + lx * 10) % 4 < 1 ? '#FFC36B' : K.led);
       add(rx + 6, rk);
     }
-    add(16.4, glassWall('x', 0, 7.6, 8.6, MZ - 0.45, { tint: '#BFE6E0', door: [5.6, 7.0] }));
-    add(16.5, glassWall('y', 3.5, 8.6, 7.6, MZ - 0.45, { tint: '#BFE6E0' }));
+    add(16.4, glassWall('x', 0, 7.6, 8.6, MZ - 1.05, { tint: '#BFE6E0', door: [5.6, 7.0] }));
+    add(16.5, glassWall('y', 3.5, 8.6, 7.6, MZ - 1.05, { tint: '#BFE6E0' }));
     // a walnut credenza along the back, and the coffee bar
-    add(9 + 8, box(9.5, 7.3, 0, 17, 1.0, 1.1, K.walnut, { left: '#5f412a', right: '#513623' }) + box(11, 7.45, 1.1, 1.4, 0.6, 0.5, '#C9BBA6') + box(16.5, 7.4, 1.1, 0.5, 0.8, 0.9, '#2E3138') + box(22, 7.45, 1.1, 2.0, 0.6, 0.25, K.paper));
-    plant(13.5, 7.5, 1.6, 'snake', '#B9785A'); plant(25.4, 7.4, 1.8, 'bush');
+    add(9 + 8, box(9.5, 7.3, 0, 17, 1.0, 1.1, K.walnut, { left: '#5f412a', right: '#513623' }) + box(11, 7.45, 1.1, 1.4, 0.6, 0.5, '#C9BBA6') + box(22, 7.45, 1.1, 2.0, 0.6, 0.25, K.paper));
+    // the market wall over it: three dark panels, and home.js draws the made-up charts on them
+    var mk = ''; [9.7, 15.3, 20.9].forEach(function (x) { mk += box(x, 7.1, 1.75, 5.2, 0.12, 2.35, '#0C1020', { left: '#0B1026' }); });
+    if (K.night) add(9 + 8.1, poly([[9.6, 7.35, 1.11], [26.4, 7.35, 1.11], [26.4, 8.0, 1.11], [9.6, 8.0, 1.11]], '#79E0CF', ' opacity="0.3"'));
+    add(9 + 7.4, mk);
+    plant(27.0, 7.4, 1.8, 'bush');
     var bar = box(35, 6.9, 0, 5.2, 1.4, 1.55, '#B89A74', { left: '#9E8160', right: '#8A6F51' }) + box(34.9, 6.8, 1.55, 5.4, 1.6, 0.1, '#ECE7DE', { left: '#d6cfc3', right: '#c9c1b4' });
     bar += box(35.4, 6.95, 1.65, 0.85, 0.75, 0.95, '#2E3138') + box(35.55, 7.7, 1.85, 0.5, 0.06, 0.3, '#8F949C');
     bar += box(36.7, 7.3, 1.65, 0.22, 0.22, 0.24, '#FBF9F4') + box(37.1, 7.6, 1.65, 0.22, 0.22, 0.24, '#FBF9F4') + box(38.4, 7.1, 1.65, 1.0, 0.7, 0.08, '#C9BBA6');
@@ -291,7 +306,7 @@
 
     // ================= the mezzanine =================
     L0 = 1000;
-    add(-1, box(0, 0, MZ - 0.45, W, MD, 0.45, K.mezz, { left: K.mezzFront, right: K.mezzSide }));
+    add(-1, box(0, 0, MZ - 1.05, W, MD, 1.05, K.mezz, { left: K.mezzFront, right: K.mezzSide }));
     var mzf = '';
     for (var my = 0.9; my < MD; my += 0.9) { var m1 = P(0, my, MZ), m2 = P(W, my, MZ); mzf += '<line x1="' + f1(m1[0]) + '" y1="' + f1(m1[1]) + '" x2="' + f1(m2[0]) + '" y2="' + f1(m2[1]) + '" stroke="' + K.mezzLine + '" stroke-width="0.8"/>'; }
     ZB = MZ;
@@ -329,7 +344,7 @@
     front(33.2 + 0.5, glassWall('y', 0, 8.6, 33.2, 4.6, { door: [6.8, 8.2] }));
     front(W + 8.6 + 0.5, '<g>' + glassWall('x', 33.2, W, 8.6, 4.6) + '</g>');
     // the gallery between the rooms, where the stair lands
-    plant(26.2, 6.9, 2.2, 'fig'); plant(29.6, 1.0, 2.6, 'snake', '#B9785A');
+    plant(29.6, 1.0, 2.6, 'snake', '#B9785A');
     // glass balustrade along the edge, open where the stair arrives
     front(MD + W + 2, '<g>' + glassWall('x', 0, 31.4, MD - 0.05, 1.15, { step: 2.2, rail: true }) + glassWall('x', 33.4, W, MD - 0.05, 1.15, { step: 2.2, rail: true }) + '</g>');
     ZB = 0;
@@ -340,38 +355,44 @@
     var N = 12, run = 7 / N, rise = MZ / N, stair = '';
     for (var st = 0; st < N; st++) stair += box(31.4, MD + st * run, 0, 2.0, run, MZ - st * rise, '#CDAA7D', { left: '#B89A74', right: '#6B4E36' });
     var g1 = P(33.42, MD, MZ + 1.15), g2 = P(33.42, MD + 7, 1.15), g3 = P(33.42, MD + 7, 0.1), g4 = P(33.42, MD, MZ);
-    stair += '<polygon points="' + [g1, g2, g3, g4].map(function (g) { return f1(g[0]) + ',' + f1(g[1]); }).join(' ') + '" fill="' + K.glass + '" opacity="0.3"/><line x1="' + f1(g1[0]) + '" y1="' + f1(g1[1]) + '" x2="' + f1(g2[0]) + '" y2="' + f1(g2[1]) + '" stroke="' + K.frame + '" stroke-width="2"/>';
-    add(33.4 + MD + 3.5, stair);
+    var rail = '<polygon points="' + [g1, g2, g3, g4].map(function (g) { return f1(g[0]) + ',' + f1(g[1]); }).join(' ') + '" fill="' + K.glass + '" opacity="0.3"/><line x1="' + f1(g1[0]) + '" y1="' + f1(g1[1]) + '" x2="' + f1(g2[0]) + '" y2="' + f1(g2[1]) + '" stroke="' + K.frame + '" stroke-width="2"/>';
+    add(33.4 + MD + 3.5, stair); front(33.4 + MD + 3.6, rail);
 
     // a desk whose sitter faces us (+y): the monitors show us their backs, low enough to see a face over them
     function desk(x, y, w, col, o) {
       o = o || {};
-      add(x + w / 2 + y - 1.6, chair(x + w / 2, y - 1.1, '+y', { tall: o.tall }));
+      var seat = chair(x + w / 2, y - 1.1, '+y', { tall: o.tall }); if (o.row2) front(x + w / 2 + y - 1.6, seat, 'seats'); else add(x + w / 2 + y - 1.6, seat);
       var s = shadow(x + w / 2, y + 0.9, w * 0.5, 0.1) + box(x + 0.15, y + 0.1, 0, 0.16, 1.5, 1.36, K.leg) + box(x + w - 0.31, y + 0.1, 0, 0.16, 1.5, 1.36, K.leg) +
         poly([[x + 0.3, y + 1.0, 0.45], [x + w - 0.3, y + 1.0, 0.45], [x + w - 0.3, y + 1.0, 1.36], [x + 0.3, y + 1.0, 1.36]], dk(col, 0.2)) + box(x, y, 1.36, w, 1.75, 0.12, col);
       s += glow(x + w * 0.5, y + 0.7, 1.5, 2.3, true, 0.85);
-      s += box(x + 0.15, y + 0.5, 1.48, 1.15, 0.1, 0.72, '#2c3037', { left: '#3b414b' }) + box(x + 0.65, y + 0.6, 1.48, 0.16, 0.12, 0.2, '#3a3f47');
-      s += box(x + w - 0.95, y + 0.8, 1.48, 0.75, 0.75, 0.04 + (o.pile || 0.1), K.paper, { left: '#d8d1c3', right: '#cbc3b4' });
+      // screens in a row, low enough to see a face over them, each with a lit edge
+      for (var m = 0; m < (o.screens || 2); m++) {
+        var sx1 = x + 0.12 + m * 1.02;
+        s += box(sx1 + 0.4, y + 0.6, 1.48, 0.16, 0.12, 0.2, '#3a3f47') + box(sx1, y + 0.5, 1.55, 0.94, 0.1, 0.62, '#2c3037', { left: K.night ? '#39406A' : '#3b414b' });
+        s += poly([[sx1, y + 0.5, 2.17], [sx1 + 0.94, y + 0.5, 2.17], [sx1 + 0.94, y + 0.6, 2.17], [sx1, y + 0.6, 2.17]], '#79E0CF');
+      }
+      if (K.night) s += poly([[x + 0.1, y + 0.02, 1.485], [x + (o.screens || 2) * 1.02, y + 0.02, 1.485], [x + (o.screens || 2) * 1.02, y + 0.48, 1.485], [x + 0.1, y + 0.48, 1.485]], '#79E0CF', ' opacity="0.5"');
+      s += box(x + w - 0.85, y + 0.85, 1.48, 0.7, 0.7, 0.04 + (o.pile || 0.1), K.paper, { left: '#d8d1c3', right: '#cbc3b4' });
       if (o.mug) s += box(x + 1.6, y + 1.25, 1.48, 0.24, 0.24, 0.28, o.mug);
-      front(x + w / 2 + y + 1.6, s);
+      front(x + w / 2 + y + 1.6, s, o.layer);
     }
-    desk(10.8, 12.2, 3.5, K.desk, { mug: '#C2473A', pile: 0.5 });
-    desk(16.0, 12.2, 3.5, K.desk, { mug: '#3E8E8A' });
-    desk(21.2, 12.2, 3.5, K.desk, { pile: 0.75 });
-    desk(12.4, 17.4, 3.5, K.desk, { mug: '#E0A93B' });
-    desk(17.6, 17.4, 3.5, K.desk, { mug: '#5C7FB8', pile: 0.25 });
+    desk(10.8, 12.2, 3.5, K.desk, { layer: 'mid', mug: '#C2473A', pile: 0.5 });
+    desk(16.0, 12.2, 3.5, K.desk, { layer: 'mid', mug: '#3E8E8A' });
+    desk(21.2, 12.2, 3.5, K.desk, { layer: 'mid', pile: 0.75 });
+    desk(12.4, 17.4, 3.5, K.desk, { row2: 1, mug: '#E0A93B' });
+    desk(17.6, 17.4, 3.5, K.desk, { row2: 1, screens: 3, mug: '#5C7FB8', pile: 0.25 });
     // risk sits alone at the foot of the stair: nothing goes up without passing this desk
-    desk(26.6, 14.6, 3.9, '#B98F62', { pile: 0.35, mug: '#ECE7DE' });
+    desk(26.6, 14.6, 3.9, '#B98F62', { layer: 'mid', pile: 0.35, mug: '#ECE7DE' });
     // the reviewer works in a separate glass room
     add(35.2 + 13.4, glassWall('x', 35.2, 43.4, 13.4, 4.4)); add(43.4 + 13.4, glassWall('y', 13.4, 21.4, 43.4, 4.4));
     desk(37.3, 16.6, 4.1, '#8FA3B5', { pile: 0.6 });
     front(35.2 + 21.4 + 4, glassWall('y', 13.4, 21.4, 35.2, 4.4, { door: [18.8, 20.6] }));
     front(43.4 + 21.4 + 1, glassWall('x', 35.2, 43.4, 21.4, 4.4));
 
-    [[17, 14.5, 8], [28.5, 15.5, 4.5], [39.3, 17.4, 5], [37.5, 8.6, 4.5], [4, 20, 4]].forEach(function (g) { floor += glow(g[0], g[1], 0, g[2], true, 0.55); });
+    [[28.6, 15.6, 3], [39.3, 17.4, 3.4], [37.5, 9.6, 3.4], [4, 20, 4]].forEach(function (g) { floor += glow(g[0], g[1], 0, g[2], true, 0.5); });
     // stools at the bar
     add(37 + 9.4, stool(36.2, 9.5) + stool(37.9, 9.5) + stool(39.6, 9.5));
-    plant(32.4, 21.6, 2.2, 'bush'); plant(26.0, 20.8, 2.4, 'fig', '#B9785A'); plant(9.0, 10.0, 2.4, 'snake', '#B9785A');
+    plant(9.0, 10.0, 2.4, 'snake', '#B9785A');
 
     // the lobby: reception in front of the logo wall
     add(3.6 + 21.1, box(3.0, 19.6, 0, 1.2, 3.0, 2.3, '#CDAA7D', { left: '#b28f63', right: '#9a7a52' }) + box(2.9, 19.5, 2.3, 1.4, 3.2, 0.12, '#EFE9DD') + box(3.2, 20.4, 2.42, 0.8, 1.0, 0.05, '#2E3138'));
@@ -379,8 +400,8 @@
 
     items.sort(function (m, n) { return m.k - n.k; });
     var M = 8, minX = P(0, D, 0)[0] - 0.4 * C * S - M, maxX = P(W, 0, 0)[0] + M, minY = P(0, 0, H)[1] - M - 8, maxY = P(W, D, -0.9)[1] + M;
-    var join = function (f) { return items.filter(function (i) { return !!i.f === f; }).map(function (i) { return i.s; }).join(''); };
-    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY, defs: defs + AOD, back: back + floor + join(false), front: join(true) };
+    var join = function (f) { return items.filter(function (i) { return i.f === f; }).map(function (i) { return i.s; }).join(''); };
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY, defs: defs + AOD, back: back + floor + join(undefined), mid: join('mid'), seats: join('seats'), front: join('front') };
   }
   window.FLOOR = { build: build };
 })();

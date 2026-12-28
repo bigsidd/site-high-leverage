@@ -1,16 +1,17 @@
-/* The people, drawn pixel by pixel. window.PEOPLE.sprite(key, frame) is the seated figure in the office;
-   window.PEOPLE.portrait(key) is the same person up close. Both face down and to the left. */
+/* The people, drawn pixel by pixel. window.PEOPLE.sprite(key, frame) is the seated figure in the office,
+   walker(key, step, back) is the same person on their feet, and portrait(key) is them up close. All face down and to the left,
+   except walker with back set, which faces up and to the right. home.js mirrors walkers for the other two directions. */
 (function () {
   var CAST = {
-    value: { skin: '#E8B48F', hair: '#C9CCD3', cut: 'side', top: '#5D6B4E', shirt: '#EFE9DB', tie: '#8A3B32', glasses: '#3A2D26', brows: '#A5A8B0' },
-    growth: { skin: '#A86B45', hair: '#2A1A17', cut: 'curls', top: '#D9593D', hood: '#B94530', shirt: '#F3EDE0' },
-    fundamentals: { skin: '#F0C6A4', hair: '#6B3A22', cut: 'bun', top: '#3F7F7A', shirt: '#F3EDE0', glasses: '#1E2A3D', round: 1 },
-    sentiment: { skin: '#7A4A32', hair: '#17120F', cut: 'crop', top: '#E3A63A', shirt: '#E3A63A', phones: '#E9EDF2' },
-    technical: { skin: '#D99F74', hair: '#1D1A1E', cut: 'quiff', top: '#E6EAF0', shirt: '#E6EAF0', beard: '#2A2429', braces: '#2F4F86' },
-    risk: { skin: '#C98A62', hair: '#241A17', cut: 'bob', top: '#3B4252', shirt: '#A9C4DE', lanyard: '#D9402F' },
-    pm: { skin: '#EDBE9A', hair: '#3B2418', cut: 'slick', top: '#1F2C4D', shirt: '#F7F4EC', tie: '#C2332B', square: '#F7F4EC' },
-    reviewer: { skin: '#8D5A3C', hair: '#D8DCE4', cut: 'short', top: '#7D3F63', shirt: '#F3EDE0', glasses: '#F2C14E' },
-    sidd: { skin: '#C68B63', hair: '#231C18', cut: 'quiff', top: '#6F9BD1', shirt: '#F3EFE6' }
+    value: { legs: '#5A4A3C', skin: '#E8B48F', hair: '#C9CCD3', cut: 'side', top: '#5D6B4E', shirt: '#EFE9DB', tie: '#8A3B32', glasses: '#3A2D26', brows: '#A5A8B0' },
+    growth: { legs: '#3C5F96', skin: '#A86B45', hair: '#2A1A17', cut: 'curls', top: '#D9593D', hood: '#B94530', shirt: '#F3EDE0' },
+    fundamentals: { legs: '#3A3450', skin: '#F0C6A4', hair: '#6B3A22', cut: 'bun', top: '#3F7F7A', shirt: '#F3EDE0', glasses: '#1E2A3D', round: 1 },
+    sentiment: { legs: '#33405E', skin: '#7A4A32', hair: '#17120F', cut: 'crop', top: '#E3A63A', shirt: '#E3A63A', phones: '#E9EDF2' },
+    technical: { legs: '#4A5068', skin: '#D99F74', hair: '#1D1A1E', cut: 'quiff', top: '#E6EAF0', shirt: '#E6EAF0', beard: '#2A2429', braces: '#2F4F86' },
+    risk: { legs: '#2E3444', skin: '#C98A62', hair: '#241A17', cut: 'bob', top: '#3B4252', shirt: '#A9C4DE', lanyard: '#D9402F' },
+    pm: { legs: '#1B2643', skin: '#EDBE9A', hair: '#3B2418', cut: 'slick', top: '#1F2C4D', shirt: '#F7F4EC', tie: '#C2332B', square: '#F7F4EC' },
+    reviewer: { legs: '#40304C', skin: '#8D5A3C', hair: '#D8DCE4', cut: 'short', top: '#7D3F63', shirt: '#F3EDE0', glasses: '#F2C14E' },
+    sidd: { legs: '#3A4364', skin: '#C68B63', hair: '#231C18', cut: 'quiff', top: '#6F9BD1', shirt: '#F3EFE6' }
   };
   function shade(c, t) { // t < 0 darkens toward plum, t > 0 lightens toward cream
     var to = t < 0 ? [38, 22, 48] : [255, 246, 226], k = Math.abs(t);
@@ -22,27 +23,13 @@
     return { c: c, r: function (col, x, y, w, h) { g.fillStyle = col; g.fillRect(x, y, w || 1, h || 1); } };
   }
 
-  // 18 x 27, seated, hands on the desk
-  function sprite(key, f) {
-    var p = CAST[key], s = sheet(18, 27), r = s.r, sk = p.skin, sd = shade(sk, -0.22), h = p.hair, hd = shade(h, -0.3), hl = shade(h, 0.22), t = p.top, td = shade(t, -0.3), tl = shade(t, 0.18);
-    var typing = f.type, y = f.nod ? 1 : 0;
-    // torso
-    r(t, 4, 14, 10, 12); r(t, 3, 15, 12, 10); r(td, 12, 14, 2, 12); r(td, 14, 15, 1, 10); r(tl, 4, 14, 3, 1);
-    r(p.shirt, 6, 14, 4, 3); r(p.shirt, 7, 17, 2, 2);
-    if (p.tie) { r(p.tie, 7, 15, 2, 6); r(shade(p.tie, -0.3), 8, 16, 1, 5); }
-    if (p.hood) { r(p.hood, 4, 13, 9, 2); r(p.shirt, 6, 16, 1, 3); r(p.shirt, 9, 16, 1, 3); }
-    if (p.braces) { r(p.braces, 5, 14, 1, 11); r(p.braces, 10, 14, 1, 11); }
-    if (p.lanyard) { r(p.lanyard, 6, 15, 1, 4); r(p.lanyard, 9, 15, 1, 4); r('#F7F4EC', 7, 19, 2, 3); }
-    if (p.square) r(p.square, 11, 17, 2, 1);
-    // arms and hands
-    var a = typing === 1 ? 1 : 0, b = typing === 2 ? 1 : 0;
-    r(td, 2, 16, 2, 6); r(t, 1, 20 - a, 3, 3); r(sk, 0, 22 - a, 3, 2);
-    r(td, 12, 17, 1, 5); r(t, 9, 21 - b, 4, 3); r(sk, 7, 22 - b, 3, 2); r(sd, 7, 23 - b, 3, 1);
-    // head
+  // the head, shared by the seated and the walking figure
+  function head(p, r, y, blink) {
+    var sk = p.skin, sd = shade(sk, -0.22), h = p.hair, hd = shade(h, -0.3), hl = shade(h, 0.22);
     r(sd, 7, 12, 4, 2 + y); r(sk, 4, 4 + y, 9, 9); r(sk, 5, 3 + y, 7, 1); r(sd, 11, 5 + y, 2, 8); r(sd, 5, 12 + y, 7, 1); r(shade(sk, 0.2), 4, 6 + y, 1, 4); r(sk, 12, 8 + y, 1, 2);
     if (p.beard) { r(p.beard, 4, 10 + y, 9, 3); r(p.beard, 5, 13 + y, 6, 1); r(sk, 5, 10 + y, 4, 1); r(sd, 6, 11 + y, 2, 1); }
     else r(shade(sk, -0.42), 6, 11 + y, 3, 1);
-    if (f.blink) { r(sd, 5, 8 + y, 2, 1); r(sd, 9, 8 + y, 2, 1); } else { r('#1B1522', 5, 7 + y, 1, 2); r('#1B1522', 9, 7 + y, 1, 2); }
+    if (blink) { r(sd, 5, 8 + y, 2, 1); r(sd, 9, 8 + y, 2, 1); } else { r('#1B1522', 5, 7 + y, 1, 2); r('#1B1522', 9, 7 + y, 1, 2); }
     r(sd, 7, 9 + y, 1, 1);
     if (p.glasses) { var gl = p.glasses; r(gl, 4, 6 + y, 8, 1); r(gl, 7, 7 + y, 1, 1); r(gl, 4, 9 + y, 3, 1); r(gl, 8, 9 + y, 3, 1); r(gl, 11, 7 + y, 1, 2); }
     // hair
@@ -58,6 +45,63 @@
       case 'side': r(h, 4, 2 + y, 9, 2); r(sk, 4, 4 + y, 6, 1); r(h, 11, 4 + y, 3, 5); break;
     }
     if (p.phones) { r(p.phones, 4, 0 + y, 9, 1); r(p.phones, 12, 1 + y, 2, 6); r(p.phones, 11, 6 + y, 3, 4); r('#9AA6B8', 13, 6 + y, 1, 4); r(p.phones, 3, 1 + y, 1, 5); }
+  }
+
+  // 18 x 27, seated, hands on the desk
+  function sprite(key, f) {
+    var p = CAST[key], s = sheet(18, 27), r = s.r, sk = p.skin, sd = shade(sk, -0.22), t = p.top, td = shade(t, -0.3), tl = shade(t, 0.18);
+    var typing = f.type;
+    // torso
+    r(t, 4, 14, 10, 12); r(t, 3, 15, 12, 10); r(td, 12, 14, 2, 12); r(td, 14, 15, 1, 10); r(tl, 4, 14, 3, 1);
+    r(p.shirt, 6, 14, 4, 3); r(p.shirt, 7, 17, 2, 2);
+    if (p.tie) { r(p.tie, 7, 15, 2, 6); r(shade(p.tie, -0.3), 8, 16, 1, 5); }
+    if (p.hood) { r(p.hood, 4, 13, 9, 2); r(p.shirt, 6, 16, 1, 3); r(p.shirt, 9, 16, 1, 3); }
+    if (p.braces) { r(p.braces, 5, 14, 1, 11); r(p.braces, 10, 14, 1, 11); }
+    if (p.lanyard) { r(p.lanyard, 6, 15, 1, 4); r(p.lanyard, 9, 15, 1, 4); r('#F7F4EC', 7, 19, 2, 3); }
+    if (p.square) r(p.square, 11, 17, 2, 1);
+    // arms and hands
+    var a = typing === 1 ? 1 : 0, b = typing === 2 ? 1 : 0;
+    r(td, 2, 16, 2, 6); r(t, 1, 20 - a, 3, 3); r(sk, 0, 22 - a, 3, 2);
+    r(td, 12, 17, 1, 5); r(t, 9, 21 - b, 4, 3); r(sk, 7, 22 - b, 3, 2); r(sd, 7, 23 - b, 3, 1);
+    head(p, r, f.nod ? 1 : 0, f.blink);
+    return s.c;
+  }
+
+  // 18 x 37, walking. step: 0 stride, 1 pass, 2 the other stride, 3 pass; 'stand' for standing still
+  function walker(key, step, back) {
+    var p = CAST[key], s = sheet(18, 37), r = s.r, sk = p.skin, t = p.top, td = shade(t, -0.3), tl = shade(t, 0.18), g = p.legs || '#2B3352', gd = shade(g, -0.35), shoe = '#17131C';
+    var pass = step === 1 || step === 3 || step === 'stand', y = step === 1 || step === 3 ? 0 : 1, swap = step === 2 || step === 3;
+    function leg(x, bottom, c) { r(c, x, 24 + y, 4, bottom - 25 - y); r(shoe, back ? x : x - 1, bottom - 2, 5, 2); }
+    var near = swap ? gd : g, far = swap ? g : gd;
+    if (pass) { leg(9, 35, far); leg(5, 36, near); }
+    else if (back) { leg(4, 36, far); leg(10, 33, near); }
+    else { leg(10, 34, far); leg(3, 37, near); }
+    if (!pass) r(g, 5, 23 + y, 8, 3);
+    r(t, 4, 14 + y, 10, 11); r(t, 3, 15 + y, 12, 6); r(td, 12, 14 + y, 2, 11); r(tl, 4, 14 + y, 3, 1);
+    if (back) {
+      if (p.braces) { r(p.braces, 6, 14 + y, 1, 10); r(p.braces, 10, 14 + y, 1, 10); }
+      if (p.hood) r(p.hood, 5, 13 + y, 8, 4);
+      r(td, 8, 17 + y, 1, 7);
+    } else {
+      r(p.shirt, 6, 14 + y, 4, 3); r(p.shirt, 7, 17 + y, 2, 2);
+      if (p.tie) { r(p.tie, 7, 15 + y, 2, 6); r(shade(p.tie, -0.3), 8, 16 + y, 1, 5); }
+      if (p.hood) { r(p.hood, 4, 13 + y, 9, 2); r(p.shirt, 6, 16 + y, 1, 3); r(p.shirt, 9, 16 + y, 1, 3); }
+      if (p.braces) { r(p.braces, 5, 14 + y, 1, 10); r(p.braces, 10, 14 + y, 1, 10); }
+      if (p.lanyard) { r(p.lanyard, 6, 15 + y, 1, 4); r(p.lanyard, 9, 15 + y, 1, 4); r('#F7F4EC', 7, 19 + y, 2, 3); }
+      if (p.square) r(p.square, 11, 17 + y, 2, 1);
+    }
+    // the far arm swings; the near one is bent, for the memo
+    var a = pass ? 0 : swap ? -1 : 1;
+    r(td, 14 + (a > 0 ? 1 : 0), 16 + y, 2, 6); r(sk, 14 + a, 22 + y, 2, 2);
+    r(td, 2, 16 + y, 2, 4); r(t, 1, 19 + y, 4, 2); r(sk, 0, 19 + y, 2, 2);
+    // head
+    if (!back) { head(p, r, y, 0); return s.c; }
+    var h = p.hair, hd = shade(h, -0.3), hl = shade(h, 0.22);
+    r(shade(sk, -0.22), 7, 12 + y, 4, 2); r(sk, 4, 5 + y, 9, 7); r(h, 4, 2 + y, 10, 9); r(h, 5, 1 + y, 8, 1); r(hd, 4, 3 + y, 2, 8); r(hd, 6, 10 + y, 7, 1); r(hl, 8, 2 + y, 4, 1);
+    if (p.cut === 'curls') { r(h, 2, 1 + y, 13, 10); r(h, 4, y, 9, 1); r(hd, 2, 4 + y, 2, 7); r(hl, 6, 2 + y, 2, 1); r(hl, 11, 3 + y, 2, 1); r(hl, 8, 6 + y, 2, 1); }
+    if (p.cut === 'bun') { r(h, 6, y, 6, 4); r(hd, 6, 3 + y, 6, 1); r(hl, 8, y, 2, 1); }
+    if (p.cut === 'bob') { r(h, 3, 3 + y, 12, 10); r(hd, 3, 4 + y, 2, 9); }
+    if (p.phones) { r(p.phones, 4, y, 9, 2); r(p.phones, 2, 5 + y, 2, 5); r(p.phones, 13, 5 + y, 2, 5); }
     return s.c;
   }
 
@@ -104,5 +148,5 @@
     if (p.phones) { r(p.phones, 11, 3, 17, 2); r(p.phones, 27, 4, 3, 9); r(p.phones, 9, 4, 2, 4); r(p.phones, 26, 13, 6, 10); r('#9AA6B8', 30, 13, 2, 10); r('#E3A63A', 27, 16, 3, 4); }
     return s.c;
   }
-  window.PEOPLE = { cast: CAST, sprite: sprite, portrait: portrait };
+  window.PEOPLE = { cast: CAST, sprite: sprite, walker: walker, portrait: portrait };
 })();
