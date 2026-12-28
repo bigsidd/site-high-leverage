@@ -1,96 +1,81 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-sky="day">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>High Leverage Research</title>
-<meta name="description" content="AI investment research you can check. Three models argue every call and I sign the ones that hold up. Each call is sealed before the market answers and scored in public, misses included. Paper money only, sample data, not advice.">
+<title>Investment Committee</title>
+<meta name="description" content="Eight AI agents research US stocks for me, and one of them, from a different AI company, checks the work. A personal project. The write-up is coming.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="High Leverage Research: AI investment research you can check">
-<meta property="og:description" content="Three models argue every call and I sign the ones that hold up. Each call is sealed before the market answers and scored in public, misses included. Paper money only.">
+<meta property="og:title" content="I'm building an AI investment committee">
+<meta property="og:description" content="Eight AI agents research US stocks for me, and one of them, from a different AI company, checks the work. The write-up is coming.">
 <meta property="og:url" content="https://research.siddharthshah.me/">
-<meta property="og:image" content="https://research.siddharthshah.me/assets/og.png?v=90e436eb">
+<meta property="og:image" content="https://research.siddharthshah.me/assets/og.png?v=59134893">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="An isometric two-floor office. Sidd, the portfolio manager, stamps a call approved at his desk.">
+<meta property="og:image:alt" content="A pixel-art office at night, cut away to show eight people working at their desks on two floors.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="assets/favicon.svg?v=e6431b43" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/newsreader.woff2?v=55ca5292" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/fonts.css?v=cc6ba290">
-<link rel="stylesheet" href="assets/tokens.css?v=758c9adf">
-<link rel="stylesheet" href="assets/site.css?v=77429205">
-<link rel="stylesheet" href="assets/home.css?v=aa9d2071">
-<link rel="stylesheet" href="assets/cards.css?v=75e3c0ea">
-<link rel="stylesheet" href="assets/call.css?v=cc29440d">
-<link rel="stylesheet" href="assets/funnel.css?v=c0f4f4ca">
+<link rel="icon" href="assets/favicon.svg?v=1deb320a" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/jersey-10.woff2?v=c0e609bc" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/fonts.css?v=c2e9a259">
+<link rel="stylesheet" href="assets/home.css?v=fd030fa0">
+<script>(function (h) { document.documentElement.dataset.sky = h >= 7 && h < 17 ? 'day' : h >= 5.5 && h < 19.5 ? 'dusk' : 'night'; })(new Date().getHours() + new Date().getMinutes() / 60);</script>
 </head>
-<body class="home2">
-<a class="skip" href="#office">Skip to the office</a>
-<header class="bar">
-  <p class="mark"><a href="index.html" aria-current="page"><svg class="lever" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2.5 12.6 21.5 6.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M8 11 4 19h8z" fill="currentColor"/></svg><span>High Leverage Research</span></a></p>
-  <button type="button" class="menu" aria-expanded="false" aria-controls="sitenav">Menu</button>
-  <nav aria-label="Site" id="sitenav">
-    <ul>
-      <li><a href="desk.html">How it works</a></li>
-      <li><a href="record.html">The record</a></li>
-      <li><a href="notes.html">Design notes</a></li>
-    </ul>
-  </nav>
+<body>
+<a class="skip" href="#committee">Skip to the committee</a>
+<header>
+  <p class="name">Investment Committee</p>
+  <p class="times"><span>Your time <time id="t-you"></time></span> <span>Sidd&rsquo;s time in Bengaluru <time id="t-sidd"></time></span></p>
 </header>
-
-<main id="main">
-  <section class="stage" id="office" aria-label="The office">
-    <div class="lede">
-      <h1 class="line">AI investment research you can check.</h1>
-      <p class="sub">Three models argue every call and I sign the ones that hold up. Each call is sealed before the market answers and scored in public, misses included. Paper money only.</p>
+<main>
+  <section class="hero" aria-labelledby="h">
+    <div class="say">
+      <h1 id="h">I&rsquo;m building an AI investment committee.</h1>
+      <p>Eight AI agents research US stocks for me. One of them comes from a different AI company, and its job is to check the others&rsquo; work and send it back when it&rsquo;s wrong. I make the decisions.</p>
+      <p>It&rsquo;s running, and I&rsquo;m still fixing things. I&rsquo;ll write it up when it&rsquo;s earned it.</p>
+      <p><a class="btn" href="https://www.linkedin.com/in/iamsiddharthshah">Connect with me on LinkedIn</a></p>
     </div>
-    <div class="art" id="art"></div>
-    <ol class="tags" id="tags" aria-hidden="true"></ol>
-    <div class="now" role="status">
-      <ol class="ticks" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li></ol>
-      <p class="when">Nov 2&ndash;8 <span>Sample week</span></p>
-      <p class="what">Play a sample week: one idea vetoed, one loss kept, one call signed.</p>
-      <button type="button" class="btn now-btn icon" id="pp" aria-label="Pause"></button>
-      <button type="button" class="btn now-btn" id="nx" hidden>Next step</button>
-      <div class="end" id="endcard" hidden>
-        <p class="end-go"><a class="btn go" href="desk.html#guardrails">What the models can&rsquo;t do</a> <a href="record.html#C-6">Read the call that got through</a> <a href="record.html#C-3">See the one that lost</a></p>
-        <p class="end-by"><a href="https://www.linkedin.com/in/iamsiddharthshah">Message me on LinkedIn</a></p>
+    <figure>
+      <div class="view" id="view">
+        <canvas id="office" role="img" aria-label="A two-floor office, cut away. Downstairs, five analysts sit at their desks, the risk manager sits at the foot of the stairs, and the reviewer works in a separate glass room. Upstairs, the portfolio manager sits in the meeting room and Sidd has the corner office. A memo moves from desk to desk."></canvas>
+        <span id="tag" aria-hidden="true"></span>
       </div>
-    </div>
-    <p class="pre">Designed, not yet running. Everything here is a sample.</p>
-    <a class="cue" href="#call">One call, start to finish <span aria-hidden="true">&darr;</span></a>
+      <figcaption>
+        <p id="cap">How a case moves through the office.</p>
+        <div><button type="button" id="pause">Pause</button><button type="button" id="lights">Turn the lights on</button></div>
+      </figcaption>
+    </figure>
   </section>
-</main>
-<section class="call2" id="call" aria-labelledby="c2-h">
-  <h2 class="c2-h" id="c2-h">One call, start to finish</h2>
-  <p class="c2-lede">A sample call as it would be published: the case, the argument against it, and who wrote or checked each part.</p>
-  <article class="doc" aria-label="Sample call No. 6">
-    <p class="doc-title">Call No. 6 &middot; SMPL &middot; underperform &middot; 3 months</p>
-    <p class="doc-by">Sample. A placeholder ticker, no real company.</p>
-    <div id="call-doc"></div>
-  </article>
-  <p class="c2-go"><a href="record.html#C-3">See how call No. 3 lost</a> <a href="desk.html#guardrails">What the models can&rsquo;t do</a></p>
-  <div class="c2-fun" id="funnel" aria-labelledby="fn-h">
-    <h2 id="fn-h">Most ideas stop before they publish</h2>
-    <p class="c2-lede">Each stop is a script or a model saying no, or me not signing. The published segment is the only one that reaches the record.</p>
-    <div data-funnel></div>
+  <canvas class="skyline" id="skyline" aria-hidden="true"></canvas>
+  <div class="ground">
+    <section id="committee" aria-labelledby="c">
+      <h2 id="c">Who&rsquo;s on it</h2>
+      <p class="intro">Each seat is an AI agent with one question to answer. Seven run on Claude. The reviewer runs on ChatGPT, so it can catch what Claude would let through.</p>
+      <ul class="seats">
+        <li><canvas data-who="value"></canvas><h3>Value analyst</h3><p>What protects this business, and what is it worth?</p></li>
+        <li><canvas data-who="growth"></canvas><h3>Growth analyst</h3><p>How big can it get, and does the growth pay for itself?</p></li>
+        <li><canvas data-who="fundamentals"></canvas><h3>Fundamentals analyst</h3><p>Do the financial statements hold up?</p></li>
+        <li><canvas data-who="sentiment"></canvas><h3>Sentiment analyst</h3><p>What are the news, the insiders and the big funds saying?</p></li>
+        <li><canvas data-who="technical"></canvas><h3>Technical analyst</h3><p>What is the share price doing?</p></li>
+        <li><canvas data-who="risk"></canvas><h3>Risk manager</h3><p>Where do the five disagree, and what could go wrong?</p></li>
+        <li><canvas data-who="pm"></canvas><h3>Portfolio manager</h3><p>Given all of that, what should Sidd do?</p></li>
+        <li class="out"><canvas data-who="reviewer"></canvas><h3>Reviewer</h3><p>Is any of this wrong?</p></li>
+      </ul>
+    </section>
+    <section aria-labelledby="r">
+      <h2 id="r">House rules</h2>
+      <dl class="rules">
+        <div><dt>The agents can&rsquo;t trade</dt><dd>They have no access to a brokerage account. They write research, and I decide what happens next.</dd></div>
+        <div><dt>The reviewer works for me</dt><dd>It doesn&rsquo;t report to the portfolio manager, and it goes back to the original sources instead of trusting the memo.</dd></div>
+        <div><dt>A fixed memo gets reviewed again</dt><dd>A pass only counts for the exact version the reviewer read.</dd></div>
+        <div><dt>No stock picks on this site</dt><dd>It will show how the committee works. It won&rsquo;t tell you what to buy.</dd></div>
+      </dl>
+    </section>
+    <footer>
+      <p>A personal project by <a href="https://siddharthshah.me">Siddharth Shah</a>. Research only, not investment advice. The office is an illustration, not a live feed.</p>
+    </footer>
   </div>
-</section>
-<section aria-label="The sample week as a list">
-<details class="list wk" id="stepsbox"><summary>Read the week as a list</summary><ol class="steps" id="steps"></ol></details>
-</section>
-
-<footer class="foot">
-  <p>Sample data, not advice. Paper money only. Designed and built by <a href="https://siddharthshah.me">Siddharth Shah</a>.</p>
-</footer>
-<script src="assets/vendor/gsap-3.13.0.min.js?v=5e6e6cba"></script>
-<script src="assets/sample.js?v=3184977b"></script>
-<script src="assets/floor.js?v=23644974"></script>
-<script src="assets/home.js?v=21c49e2e"></script>
-<script src="assets/cards.js?v=c8fd2d38"></script>
-<script src="assets/call.js?v=53c2b5f7"></script>
-<script src="assets/funnel.js?v=cc613f2f"></script>
-<script src="assets/nav.js?v=57650d35"></script>
+</main>
+<script src="assets/people.js?v=267a5161"></script>
+<script src="assets/home.js?v=af9245c3"></script>
 </body>
 </html>
