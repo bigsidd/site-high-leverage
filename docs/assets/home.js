@@ -1,446 +1,305 @@
-/* Homepage (office v2): draws the floor, frames it, and replays the sample week once, with a camera.
-   Every effect maps to one events.v1 entry from sample.js (design/07). Nothing moves without an event behind it.
-   The whole replay, camera included, is one seekable GSAP timeline, so the clip renderer can step it frame by frame.
-   Reduced motion: no autoplay; "Next step" walks the same beats instantly, and the week is listed below. */
+/* The office: pre-rendered layers (tools/office) with the people, their memo, the clocks and the ticker drawn between them.
+   It runs on the visitor's own clock. The one request it makes is for Sidd's current city (WHERE). */
 (function () {
-  var art = document.getElementById('art'), tags = document.getElementById('tags');
-  var whenEl = document.querySelector('.now .when'), whatEl = document.querySelector('.now .what');
-  var pp = document.getElementById('pp'), nx = document.getElementById('nx'), stepsEl = document.getElementById('steps');
-  var mq = matchMedia('(prefers-color-scheme: dark)'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var CLIP = document.body.getAttribute('data-clip'); // set on the HyperFrames compositions in clip/: the renderer drives the timeline, frame by frame
-  if (CLIP) reduce = false;
-  var P = FLOOR.P, AN = FLOOR.anchors, SM = window.SAMPLE, lede = document.querySelector('.lede');
-  var svg, full, base, cw = 0, ch = 0, phone = false, focus = null, tagW = [], ledeBox = null, nowBox = null, nowNode = document.querySelector('.now'), chipW = 24, loOn = false;
-  var weekStart = SM ? SM.week.start.slice(0, 10) : '';
-  var vetoesBefore = SM ? SM.events.filter(function (e) { return e.type === 'chain.dropped' && e.ts < weekStart; }).length : 0;
+  var V = 2, WHERE = 'https://where.bigsidd-75f.workers.dev/now.json', AWAKE = [7, 23]; // Sidd's desk hours, wherever Sidd is
+  var home = { zone: 'America/Los_Angeles', city: 'Los Angeles' };
+  var BOX = { x: -379.0053, y: -239.2, w: 644, h: 522 }, SCALE = 0.6, MZ = 6.2, SPEED = 56, BEACON = [28.4 + 6.5 / 9.353, 0, 11.45];
+  var $ = function (id) { return document.getElementById(id); }, root = document.documentElement;
+  var cv = $('office'), view = $('view'), g = cv.getContext('2d'), art = document.createElement('canvas'), a = art.getContext('2d');
+  art.width = BOX.w; art.height = BOX.h;
 
-  var TAGS = [
-    { k: 'analyst', n: 1, t: 'Analyst' },
-    { k: 'risk', n: 2, t: 'Risk officer' },
-    { k: 'committee', n: 3, t: 'Chair' },
-    { k: 'sidd', n: 4, t: 'Sidd · portfolio manager', s: 'Sidd · signs' },
-    { k: 'record', n: 5, t: 'The record' },
-    { k: 'scripts', t: 'Scripts', quiet: true }
-  ];
-  var LABEL = { analyst: 'Analyst', risk: 'Risk officer', committee: 'Chair', sidd: 'Sidd, portfolio manager', record: 'The record', scripts: 'Scripts' };
-  tags.removeAttribute('aria-hidden'); tags.setAttribute('aria-label', 'Seats in the office'); // each tag is a button now (cards.js opens the seat card)
-  tags.innerHTML = TAGS.map(function (g) {
-    return '<li class="tag' + (g.quiet ? ' quiet' : '') + (g.d === 'below' ? ' below' : '') + '" data-k="' + g.k + '"><button type="button" class="tagbtn" data-k="' + g.k + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + LABEL[g.k] + ': what this seat can and can\u2019t do">' + (g.n ? '<b aria-hidden="true">' + g.n + '</b>' : '') +
-      '<span data-t="' + g.t + '"' + (g.s ? ' data-s="' + g.s + '"' : '') + '>' + g.t + '</span></button></li>';
-  }).join('');
-  var SHOWS = { desks: ['analyst', 'risk'], veto: [] }; // in the veto close-up the caption names the desk; a tag would sit on the card
-
-  // ---------- framing ----------
-  function draw() {
-    full = FLOOR.build(art, mq.matches, { vetoes: vetoesBefore }).vb.map(Number);
-    svg = art.querySelector('svg');
-    var ttl = svg.querySelector('title'); if (ttl) ttl.remove(); // a title shows as a hover tooltip over the replay; the week list carries the detail
-    svg.removeAttribute('aria-labelledby'); svg.setAttribute('aria-label', 'The office on two floors, where the sample week plays');
-    svg.style.overflow = 'visible'; svg.style.transformOrigin = '0 0';
-    shown = '';
-  }
-  function fit(v) {
-    if (!cw || !ch) return v; // every view matches the container's shape, so the camera is a plain translate and scale
-    var a = cw / ch, cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2, w = v[2], h = v[3];
-    if (w / h < a) w = h * a; else h = w / a;
-    return [cx - w / 2, cy - h / 2, w, h];
-  }
-  function baseView() {
-    if (phone) { // a portrait cut along the path a call takes
-      var a = AN.analyst, r = AN.record, sd = AN.sidd, x0 = r[0] - 100, x1 = sd[0] + 95, w = x1 - x0, h = w * ch / cw, cy = (Math.min(r[1], sd[1]) + a[1]) / 2 + 30; // record wall to Sidd's office: the whole path of a call, his desk included
-      return [x0, cy - h / 2, w, h];
-    }
-    if (CLIP) { // no headline to clear: frame the building itself, centred
-      var cx0 = (AN.record[0] + AN.sidd[0]) / 2, w0 = (AN.sidd[0] - AN.record[0]) * 1.0, cy0 = (AN.record[1] + AN.analyst[1]) / 2 + 20;
-      return fit([cx0 - w0 / 2, cy0 - w0 * 0.4, w0, w0 * 0.8]);
-    }
-    var z = 0.95, nw = full[2] * z, nh = full[3] * z; // pushed in: the building sits right of the headline and the empty front floor crops away
-    return fit([full[0] + (full[2] - nw) * 0.35 - full[2] * 0.19, full[1] + (full[3] - nh) * 0.3, nw, nh]);
-  }
-  var ZOOM = { record: [0.32, 0.3], veto: [0.3, 0.3], desks: [0.55, 0.53], committee: [0.42, 0.52], sidd: [0.22, 0.3] };
-  function focusView(k) {
-    var desk = P.apply(null, FLOOR.spots.sidd); // the stamp shot frames Sidd and the card he signs
-    var p = k === 'desks' ? [(AN.analyst[0] + AN.risk[0]) / 2, (AN.analyst[1] + AN.risk[1]) / 2] : k === 'veto' ? AN.risk : k === 'sidd' ? [(AN.sidd[0] + desk[0]) / 2, (AN.sidd[1] + desk[1]) / 2] : AN[k];
-    var w = base[2] * ZOOM[k][phone ? 1 : 0], h = w * ch / cw, shift = phone || CLIP ? 0 : w * (k === 'sidd' ? 0.14 : 0.2); // the subject sits right of centre, clear of the headline
-    return [p[0] - w / 2 - shift, p[1] + (k === 'record' ? (phone ? 100 : 30) : 40) - h / 2, w, h];
+  function at(x, y, z) { // floor coordinates to art pixels
+    return [Math.round(((x - y) * 0.8660254 * 18 - BOX.x) * SCALE), Math.round(((x + y) * 9 - z * 18 - BOX.y) * SCALE)];
   }
 
-  // ---------- camera: the viewBox is written once per move; the move itself is a CSS transform ----------
-  var cam = { x: 0, y: 0, w: 1, h: 1 }, shown = '', chipAt = { x: -10, y: -18 }, ledeHold = true; // chipAt: where the call's chip sits over its card
-  var last = null;
-  function cur() { return last || base; }
-  function apply(dest) {
-    last = dest;
-    if (!cw || !ch || !cam.w) return; // a hidden or zero-size box: nothing to frame yet (it would write Infinity)
-    var key = dest.map(function (n) { return n.toFixed(1); }).join(' ');
-    if (shown !== key) { svg.setAttribute('viewBox', key); shown = key; }
-    var k = cw / cam.w, s = dest[2] / cam.w, tx = -(cam.x - dest[0]) * k, ty = -(cam.y - dest[1]) * k;
-    svg.style.transform = Math.abs(s - 1) < 1e-4 && Math.abs(tx) < 0.05 && Math.abs(ty) < 0.05 ? '' : 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + s.toFixed(5) + ')';
-    var cg = svg.querySelector('#fx-chip');
-    if (cg) cg.setAttribute('transform', 'scale(' + ((CLIP === 'feed' ? 20 : CLIP ? 13 : 11) / (5.6 * k * CARD())).toFixed(4) + ') translate(' + chipAt.x.toFixed(1) + ',' + chipAt.y.toFixed(1) + ')');
-    placeTags();
-  }
-  function placeTags() {
-    var placed = [], k = cw / cam.w, show = focus && (SHOWS[focus] || [focus]);
-    [].forEach.call(tags.children, function (li, i) {
-      var key = li.getAttribute('data-k'), p = AN[key], x = (p[0] - cam.x) * k, y = (p[1] - cam.y) * k;
-      var off = x < 0 || x > cw, quiet = li.classList.contains('quiet');
-      li.hidden = (off && quiet) || y < 0 || y > ch || (phone && quiet) || (!!focus && off) || (!!CLIP && !!focus);
-      li.classList.toggle('edge', off && !quiet && !focus);
-      li.inert = off; // a tag pinned to the frame's edge points at a seat that is off-screen: no focus, no tap
-      li.classList.toggle('dim', !!show && show.indexOf(key) < 0);
-      li.setAttribute('data-dir', x < 0 ? 'l' : 'r');
-      var half = tagW[i] / 2, nxp = Math.max(8 + half, Math.min(cw - 8 - half, x));
-      li.style.setProperty('--lx', (x - nxp + half).toFixed(1) + 'px');
-      placed.push({ li: li, x: nxp, y: Math.max(y, 46), w: tagW[i] }); // a tag sits above its anchor: keep it inside the frame
-    });
-    // collisions: a tag that would overlap one above it moves up a row, so two labels never stack
-    placed.filter(function (t) { return !t.li.hidden && !t.li.classList.contains('dim'); }).sort(function (a, b) { return a.y - b.y; }).forEach(function (t, j, arr) {
-      for (var m = 0; m < j; m++) { var o = arr[m]; if (Math.abs(o.x - t.x) < (o.w + t.w) / 2 + 6 && Math.abs(o.y - t.y) < 30) t.y = o.y + 30; }
-    });
-    // the headline, the caption and the call chip win: a tag they would cover stays hidden (boxes are cached; only the chip is computed, from the camera)
-    var lo = ledeBox && lede && !phone ? +(window.gsap ? gsap.getProperty(lede, 'opacity') : 1) : 0;
-    if ((lo > 0.05) !== loOn) { loOn = lo > 0.05; if (loOn) readBoxes(); } // the headline's opacity just crossed: refresh its box
-    var hide = [];
-    if (lo > 0.05) hide.push(ledeBox);
-    if (nowBox) hide.push(nowBox);
-    var cb = chipBox(k); if (cb) hide.push(cb);
-    if (hide.length) placed.forEach(function (t) {
-      if (t.li.hidden) return;
-      var edge = t.li.classList.contains('edge'), top = edge ? t.y - 12 : t.y - 40, bot = edge ? t.y + 12 : t.y - 16;
-      for (var m = 0; m < hide.length; m++) { var b = hide[m]; if (t.x - t.w / 2 < b[2] && t.x + t.w / 2 > b[0] && top < b[3] && bot > b[1]) { t.li.hidden = true; return; } }
-    });
-    placed.forEach(function (t) { t.li.style.left = t.x.toFixed(1) + 'px'; t.li.style.top = t.y.toFixed(1) + 'px'; });
-  }
-  function readBoxes() { // headline and caption boxes, relative to the art; read on layout changes, never per frame
-    var box = art.getBoundingClientRect(), pad = function (n) { var r = n.getBoundingClientRect(); return [r.left - box.left - 6, r.top - box.top - 6, r.right - box.left + 6, r.bottom - box.top + 6]; };
-    if (lede) ledeBox = pad(lede);
-    if (nowNode) nowBox = pad(nowNode);
-  }
-  function chipBox(k) { // the call chip is a fixed-size label on the card: its box follows from the card's place and the camera
-    if (!window.gsap || !svg || typeof pos === 'undefined') return null;
-    var card = svg.querySelector('#fx-card'), cg = svg.querySelector('#fx-chip');
-    if (!card || !cg || gsap.getProperty(card, 'opacity') < 0.05 || gsap.getProperty(cg, 'opacity') < 0.05) return null;
-    var p = P(pos.x, pos.y, pos.bz + pos.lift), u = (CLIP === 'feed' ? 20 : CLIP ? 13 : 11) / 5.6, cx = (p[0] - cam.x) * k + chipAt.x * u, cy = (p[1] - cam.y) * k + chipAt.y * u;
-    return [cx - chipW / 2 * u - 6, cy - 6 * u - 6, cx + chipW / 2 * u + 6, cy + 3 * u + 6];
-  }
-  function measure() {
-    var box = art.getBoundingClientRect();
-    readBoxes();
-    cw = box.width; ch = box.height; phone = cw < 640;
-    tags.style.left = art.offsetLeft + 'px'; tags.style.top = art.offsetTop + 'px'; tags.style.width = cw + 'px'; tags.style.height = ch + 'px';
-    tags.classList.toggle('phone', phone);
-    [].forEach.call(tags.querySelectorAll('span[data-s]'), function (sp) { sp.textContent = phone ? sp.dataset.s : sp.dataset.t; });
-    [].forEach.call(tags.children, function (li, i) { var h = li.hidden; li.hidden = false; tagW[i] = li.offsetWidth; li.hidden = h; }); // read once, not per frame
-    base = baseView();
-  }
-  function rest(v) { cam.x = v[0]; cam.y = v[1]; cam.w = v[2]; cam.h = v[3]; apply(v); }
-  draw(); measure(); rest(base);
-  if (!window.gsap || !SM) return; // the still frame stands on its own
-
-  // ---------- the beats, read from events.v1 ----------
-  function rowOf(e) { return SM.rows.filter(function (r) { return e.ref === r.id || (r.chain || []).indexOf(e.id) > -1; })[0] || {}; }
-  var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  function when(ts) {
-    if (ts.length === 10) return DAYS[new Date(ts + 'T12:00:00Z').getUTCDay()];
-    return new Date(ts).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' }).replace(',', '') + ' ET';
-  }
-  var SAY = {
-    'row.closed': function (e, r) { return 'No. ' + r.id.slice(2) + ' closes as a ' + r.outcome + '. It stays up, full size.'; },
-    'note.drafted': function () { return 'The analyst flags an unusual move. Its ticker stays private.'; },
-    'chain.dropped': function (e) { return (e.stage === 'risk' ? 'The risk officer vetoes an idea.' : 'The chair turns an idea down.') + ' Its ticker is never published.'; },
-    'memo.drafted': function (e, r) { return 'The analyst writes a memo on ' + r.ticker + '.'; },
-    'memo.forwarded': function () { return 'A script hands it to the risk officer.'; },
-    'risk.reviewed': function () { return 'The risk officer passes it, with a written dissent.'; },
-    'decision.made': function (e, r) { return 'The chair decides to publish: ' + r.ticker + ', ' + r.direction + ', ' + r.months + ' months.'; },
-    'approval.stamped': function () { return 'I sign it. Nothing publishes without my signature.'; },
-    'row.published': function (e, r) { return 'Published as No. ' + r.id.slice(2) + ', before anyone knows the outcome.'; }
+  // ---------- who sits where ----------
+  var WHO = {
+    value: { p: [12.55, 11.1, 0], tag: 'Value', name: 'Value analyst', runs: 'Runs on Claude', does: 'Estimates what the company is worth and compares that with the share price.' },
+    growth: { p: [17.75, 11.1, 0], tag: 'Growth', name: 'Growth analyst', runs: 'Runs on Claude', does: 'Sizes the market, then checks whether growing in it makes money.' },
+    fundamentals: { p: [22.95, 11.1, 0], tag: 'Fundamentals', name: 'Fundamentals analyst', runs: 'Runs on Claude', does: 'Goes through margins, debt and cash flow, and flags accounting that looks off.' },
+    sentiment: { p: [14.15, 16.3, 0], tag: 'Sentiment', name: 'Sentiment analyst', runs: 'Runs on Claude', does: 'Follows the news, insiders buying and selling, and what the big funds report owning.' },
+    technical: { p: [19.35, 16.3, 0], tag: 'Technical', name: 'Technical analyst', runs: 'Runs on Claude', does: 'Reads the price chart: trend, volume and momentum.' },
+    risk: { p: [28.55, 13.5, 0], tag: 'Risk', name: 'Risk manager', runs: 'Runs on Claude', does: 'Puts the five reports side by side, flags where they conflict, and lists what could go wrong.' },
+    pm: { p: [18.5, 2.2, MZ], tag: 'Portfolio manager', name: 'Portfolio manager', runs: 'Runs on Claude', does: 'Hands out the work, then turns it all into one memo with a recommendation. Can’t approve that memo.' },
+    reviewer: { p: [39.35, 15.5, 0], tag: 'Reviewer', name: 'Reviewer', runs: 'Runs on ChatGPT', does: 'Goes back to the original sources and redoes the sums. Reports to me, not to the portfolio manager.' },
+    sidd: { p: [39.2, 2.1, MZ], tag: 'Sidd', name: 'Sidd', runs: 'Human', does: 'That’s me. I read the memo and the review, and I make the decision.' }
   };
-  var SHORT = { // the clip's captions: one idea each, readable in a phone feed
-    'row.closed': 'A call closes at a loss. It stays up.', 'chain.dropped': 'Vetoed. Its ticker stays private.',
-    'memo.drafted': 'The analyst writes a memo.', 'memo.forwarded': 'A script forwards it to risk.', 'risk.reviewed': 'Risk passes it, with a dissent.',
-    'decision.made': 'The chair decides.', 'approval.stamped': 'I sign. Nothing publishes without it.', 'row.published': 'Published before anyone knows the outcome.'
+  var KEYS = Object.keys(WHO), FIVE = KEYS.slice(0, 5), ROW2 = ['sentiment', 'technical', 'reviewer'];
+
+  // ---------- the routes people walk ----------
+  var AISLE = [25.5, 15.1, 0], FOOT = [32.4, 17.2, 0], STEP = [32.4, 16, 0], LAND = [32.4, 8.8, MZ], HALL = [32.4, 6.8, MZ];
+  var OUT = {
+    value: [[15.1, 11.1, 0], [15.1, 15.1, 0], AISLE], growth: [[20.3, 11.1, 0], [20.3, 15.1, 0], AISLE], fundamentals: [[25.4, 11.1, 0], AISLE],
+    sentiment: [[16.8, 16.3, 0], [16.8, 15.1, 0], AISLE], technical: [[22, 16.3, 0], [22, 15.1, 0], AISLE],
+    risk: [[26, 13.5, 0], [26, 17.2, 0], FOOT, STEP, LAND, HALL, [24, 6.8, MZ], [24, 4.6, MZ]],
+    pm: [[18.5, 1.4, MZ], [24, 1.4, MZ], [24, 6.8, MZ], HALL, LAND, STEP, FOOT, [32.4, 19.7, 0], [36.2, 19.7, 0], [36.2, 17.6, 0]],
+    reviewer: [[36.2, 15.5, 0], [36.2, 19.7, 0], [32.4, 19.7, 0], FOOT, STEP, LAND, [32.4, 7.5, MZ], [35.6, 7.5, MZ], [35.6, 4.2, MZ]]
   };
-  var all = SM.events.filter(function (e) { return e.ts >= weekStart && e.ts <= SM.week.end && SAY[e.type]; })
-    .map(function (e) { var r = rowOf(e); return { e: e, r: r, when: when(e.ts), what: SAY[e.type](e, r), short: SHORT[e.type] }; });
-  var beats = all.filter(function (s) { return s.e.type !== 'note.drafted'; }); // a note leads nowhere on screen; it stays in the list
-  var by = function (t) { return beats.filter(function (s) { return s.e.type === t; }); };
-  var lossN = by('row.closed').filter(function (s) { return s.r.outcome === 'loss'; }).length, closeN = by('row.closed').length;
-  var plural = function (n, one, many) { return n + '\u00a0' + (n === 1 ? one : many); }, vetoN = by('chain.dropped').length, signN = by('approval.stamped').length;
-  var NUM = ['no', 'one', 'two', 'three', 'four', 'five'], word = function (n) { return NUM[n] || String(n); };
-  var intro = { when: 'Mon', what: 'Play a sample week: ' + word(vetoN) + (vetoN === 1 ? ' idea' : ' ideas') + ' vetoed, ' + (lossN ? word(lossN) + (lossN === 1 ? ' loss' : ' losses') + ' kept' : word(closeN) + (closeN === 1 ? ' call' : ' calls') + ' closed') + ', ' + word(signN) + (signN === 1 ? ' call' : ' calls') + ' signed.', short: 'One sample week, Monday to Sunday.' }; // counts come from the sample events, never typed
-  var outro = { when: 'The week', what: 'This week: ' + plural(vetoN, 'idea', 'ideas') + ' vetoed, ' +
-    (lossN ? plural(lossN, 'loss', 'losses') + ' left up' : plural(closeN, 'call', 'calls') + ' closed') + ', ' + plural(signN, 'call', 'calls') + ' signed.' };
-  stepsEl.innerHTML = all.map(function (s) { return '<li><span class="mono">' + s.when + '</span> ' + s.what + ' <span class="muted xs">' + s.e.type + ' &middot; ' + s.e.id + '</span></li>'; }).join('');
+  function route(who, back) {
+    var pts = [WHO[who].p].concat(OUT[who]), len = [0];
+    if (back) pts = pts.map(function (p) { return p[1] === 15.1 ? [p[0], 14.2, 0] : p; }).reverse(); // the way back is the lane nearer the first desks
+    for (var i = 1; i < pts.length; i++) { var p = at.apply(null, pts[i - 1]), q = at.apply(null, pts[i]); len.push(len[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1])); }
+    return { pts: pts, len: len, total: len[len.length - 1], s: len[len.length - 1] / SPEED };
+  }
+  var LEGS = []; // every walk in the loop: who, when, which way, and what they carry
+  function walk(who, t, back, memo, mark) { var r = route(who, back), l = { who: who, t: t, end: t + r.s, r: r, back: back, memo: memo, mark: mark }; LEGS.push(l); return l.end; }
 
-  // ---------- the memo card: it collects its history as it moves ----------
-  var K = FLOOR.K, C = 0.8660254, S = FLOOR.S;
-  function q(pts) { return pts.map(function (p) { var v = P(p[0], p[1], p[2] || 0); return v[0].toFixed(1) + ',' + v[1].toFixed(1); }).join(' '); }
-  function flat(x, y, txt, size, fill, deg, weight) { // text lying on the paper
-    var t = (deg || 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), a = [c * C - s * C, c * 0.5 + s * 0.5], b = [-s * C - c * C, -s * 0.5 + c * 0.5], o = P(x, y, 0);
-    return '<text transform="matrix(' + a[0].toFixed(4) + ',' + a[1].toFixed(4) + ',' + b[0].toFixed(4) + ',' + b[1].toFixed(4) + ',' + o[0].toFixed(1) + ',' + o[1].toFixed(1) + ')" font-family="IBM Plex Mono, monospace" font-size="' + size + '" font-weight="' + (weight || 600) + '" fill="' + fill + '" text-anchor="middle">' + txt + '</text>';
-  }
-  function rot(pts, deg) { var t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return pts.map(function (p) { return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; }); }
-  var strikeA = P(-0.42, 0.55, 0), strikeB = P(0.42, -0.5, 0), strikeLen = Math.hypot(strikeB[0] - strikeA[0], strikeB[1] - strikeA[1]);
-  function buildFx() {
-    svg.querySelector('#fl-fx').innerHTML =
-      '<ellipse id="fx-shadow" rx="15" ry="8" fill="#3a2a18" opacity="0"/>' +
-      '<g id="fx-card" opacity="0"><g id="fx-inner">' +
-      '<polygon points="' + q([[0.12, -0.9], [0.5, -0.9], [0.5, -0.5], [0.12, -0.5]]) + '" id="fx-dissent" opacity="0" fill="' + K.tab + '" stroke="#B89A5A" stroke-width="0.5"/>' +
-      '<polygon points="' + q([[-0.5, -0.65], [0.5, -0.65], [0.5, 0.65], [-0.5, 0.65]]) + '" fill="' + K.paper + '" stroke="#8C8579" stroke-width="0.8"/>' +
-      '<polygon points="' + q([[-0.45, -0.58], [0.45, -0.58], [0.45, -0.42], [-0.45, -0.42]]) + '" fill="' + K.ink + '"/>' +
-      [-0.22, -0.06, 0.1].map(function (yy) { return '<polygon points="' + q([[-0.38, yy], [0.3, yy], [0.3, yy + 0.05], [-0.38, yy + 0.05]]) + '" fill="#CFC8BB"/>'; }).join('') +
-      '<line id="fx-strike" x1="' + strikeA[0].toFixed(1) + '" y1="' + strikeA[1].toFixed(1) + '" x2="' + strikeB[0].toFixed(1) + '" y2="' + strikeB[1].toFixed(1) + '" stroke="' + K.loss + '" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="' + strikeLen.toFixed(1) + '" stroke-dashoffset="' + strikeLen.toFixed(1) + '"/>' +
-      '<g id="fx-ink" opacity="0"><polygon points="' + q(rot([[-0.46, 0.08], [0.46, 0.08], [0.46, 0.58], [-0.46, 0.58]], -4)) + '" fill="none" stroke="' + K.ink + '" stroke-width="0.7"/>' +
-      flat(0, 0.32, 'APPROVED', 2.8, K.ink, -4, 700) + flat(0, 0.49, 'SIDD · SUN 6:14 PM', 1.4, K.ink, -4, 600) + '</g>' +
-      '<polygon id="fx-ring" opacity="0" points="' + q(rot([[-0.48, 0.05], [0.48, 0.05], [0.48, 0.61], [-0.48, 0.61]], -4)) + '" fill="none" stroke="' + K.ink + '" stroke-width="1"/>' +
-      '<g id="fx-flecks" opacity="0">' + [[-0.42, 0.05], [0.44, 0.2], [0.3, 0.6], [-0.3, 0.6], [0.47, 0.42], [-0.46, 0.38]].map(function (f, j) { var v = P(f[0], f[1], 0); return '<circle cx="' + v[0].toFixed(1) + '" cy="' + v[1].toFixed(1) + '" r="' + (0.6 + (j % 3) * 0.3) + '" fill="' + K.ink + '"/>'; }).join('') + '</g>' +
-      '</g><g id="fx-chip"><rect id="fx-chip-bg" x="-14" y="-6" width="28" height="9" rx="1.5" fill="' + K.paper + '" stroke="#8C8579" stroke-width="0.5"/>' +
-      '<rect id="fx-redact" x="-9" y="-3.6" width="18" height="4.4" fill="#1C1B19" opacity="0"/>' +
-      '<text id="fx-tk" x="0" y="0.6" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="5.6" font-weight="600" fill="#1C1B19"></text></g></g>';
-  }
-  buildFx();
-  function lift() { // the stamp must land on top of the card, and his hand stays on top of the stamp
-    var fx = svg.querySelector('#fl-fx'); ['fl-stamp', 'fl-arm'].forEach(function (id) { var n = svg.querySelector('#' + id); if (n && n.parentNode !== fx) fx.appendChild(n); });
-  }
-  lift();
-  function el(id) { return svg.querySelector('#' + id); }
-  function chip(txt, redact) {
-    var t = el('fx-tk'), bg = el('fx-chip-bg'), w = Math.max(24, (redact ? 18 : txt.length * 3.45) + 10);
-    chipW = w; t.textContent = txt; bg.setAttribute('x', -w / 2); bg.setAttribute('width', w); el('fx-redact').setAttribute('opacity', redact ? 1 : 0);
-  }
-  var pos = { x: 0, y: 0, bz: 1.5, lift: 0 }, grip = { v: 0 };
-  function CARD() { return phone ? 1.6 : 1.4; } // the memo card is drawn larger than the furniture so its stamp reads
-  function idle() { // two-frame life while the week plays: model hands type. Read from the playhead, so it pauses and seeks with everything else.
-    var t = tl.time();
-    [].forEach.call(svg.querySelectorAll('.ih'), function (n, i) { n.setAttribute('transform', 'translate(0,' + ((Math.floor(t * 5) + i) % 2 ? -1.2 : 0) + ')'); });
-  }
-  function armSync() { // Sidd's hand: at rest on the desk, or on the stamp handle wherever the stamp is. floor.js draws the arm at a fixed length.
-    var A = FLOOR.arm, arm = el('fl-arm'), stp = el('fl-stamp');
-    if (!A.sh || !arm || !stp) return;
-    var h = P(SPOT.stamp[0], SPOT.stamp[1], SPOT.stamp[2] + 0.6), sx = +gsap.getProperty(stp, 'x') || 0, sy = +gsap.getProperty(stp, 'y') || 0;
-    var hx = A.rest[0] + (h[0] + sx - A.rest[0]) * grip.v, hy = A.rest[1] + (h[1] + sy - A.rest[1]) * grip.v, at = hx.toFixed(1) + ',' + hy.toFixed(1);
-    if (arm.getAttribute('data-at') === at) return;
-    arm.setAttribute('data-at', at); arm.innerHTML = FLOOR.armSVG(hx, hy);
-  }
-  function placeCard() {
-    var p = P(pos.x, pos.y, pos.bz + pos.lift), g = P(pos.x, pos.y, pos.bz), c = el('fx-card'), sh = el('fx-shadow');
-    c.setAttribute('transform', 'translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ')' + ' scale(' + CARD() + ')');
-    var l = Math.max(0, pos.lift);
-    sh.setAttribute('cx', g[0].toFixed(1)); sh.setAttribute('cy', g[1].toFixed(1));
-    sh.setAttribute('rx', (15 * (1 - l * 0.22)).toFixed(1)); sh.setAttribute('ry', (8 * (1 - l * 0.22)).toFixed(1));
-    sh.setAttribute('opacity', (+c.getAttribute('opacity') > 0 ? 0.16 * (1 - l * 0.35) : 0).toFixed(3));
-  }
-  var SPOT = FLOOR.spots, TRAY = [SPOT.tray[0], SPOT.tray[1], FLOOR.trayTop()];
+  // ---------- one case, start to finish ----------
+  var STEPS = [], T = 0;
+  function step(o) { o.t0 = T; STEPS.push(o); T += o.s; return o; }
+  step({ s: 4.5, stage: 0, on: FIVE, cap: 'Five analysts study the same company, each on their own.' });
+  // the five set off so that they reach the risk desk one at a time
+  var last5 = 0; ['fundamentals', 'technical', 'growth', 'sentiment', 'value'].forEach(function (k, i) { last5 = T + 1.1 + i; walk(k, last5 - route(k).s, 0, 1); walk(k, last5 + 0.3, 1); });
+  step({ s: last5 - T + 0.5, stage: 1, follow: 'growth', cap: 'They walk their reports over to the risk manager.' });
+  step({ s: 3.6, stage: 1, on: ['risk'], cap: 'The risk manager looks for what they missed.' });
+  var e1 = walk('risk', T, 0, 1); walk('risk', e1 + 0.6, 1); step({ s: e1 - T + 0.4, stage: 2, follow: 'risk', cap: 'The risk manager takes it all upstairs.' });
+  step({ s: 4, stage: 2, on: ['pm'], cap: 'The portfolio manager writes one memo.' });
+  function deliver(cap) { var e = walk('pm', T, 0, 1); step({ s: e - T + 0.3, stage: 3, follow: 'pm', cap: cap }); }
+  deliver('The memo goes down to the reviewer’s room.');
+  step({ s: 3.6, stage: 3, on: ['reviewer'], cap: 'The reviewer checks it against the original sources.' });
+  var e2 = walk('pm', T, 1, 1, '#D9402F'); step({ s: e2 - T + 0.2, stage: 3, follow: 'pm', cap: 'This one fails, so back upstairs it goes.' });
+  step({ s: 3, stage: 3, on: ['pm'], cap: 'The portfolio manager fixes it.' });
+  deliver('The new version gets its own review.');
+  step({ s: 3, stage: 3, on: ['reviewer'], cap: 'It passes this time.' });
+  walk('pm', T, 1); var e3 = walk('reviewer', T + 0.9, 0, 1, '#3E9B5F'); step({ s: e3 - T + 0.3, stage: 4, follow: 'reviewer', cap: 'The reviewer takes it to Sidd.' });
+  var e4 = walk('reviewer', T + 0.8, 1); step({ s: e4 - T + 0.8, stage: 4, on: ['sidd'], cap: 'Sidd reads it and decides.', away: 'Sidd’s away from the desk, so the memo waits there.' });
+  var LOOP = T, STAGE = [0, 1, 2, 3, 4].map(function (n) { var s = STEPS.filter(function (s) { return s.stage === n; })[0]; return n < 3 ? s.t0 : s.t0 + s.s - 2; }); // the last two open as the memo arrives
 
-  // ---------- the timeline ----------
-  var tl, done = false;
-  var caps = [], capOn = null;
-  var STN = { 'memo.drafted': 1, 'memo.forwarded': 2, 'risk.reviewed': 2, 'chain.dropped': 2, 'decision.made': 3, 'approval.stamped': 4, 'row.published': 5, 'row.closed': 5 };
-  var ICON = { pause: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" fill="currentColor"/><rect x="9.5" y="2" width="3.5" height="12" fill="currentColor"/></svg>', play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>' };
-  function btn(state) { // pause and play are icons; the end of the week is a sentence
-    pp.classList.toggle('icon', state !== 'replay');
-    pp.innerHTML = state === 'replay' ? 'Replay the week' : ICON[state];
-    pp.setAttribute('aria-label', state === 'pause' ? 'Pause' : state === 'play' ? 'Play' : 'Replay the week');
-    var nw = document.querySelector('.now'); if (nw) nw.setAttribute('aria-live', state === 'pause' ? 'off' : 'polite'); // quiet while playing
-  }
-  btn('pause');
-  var endEl = document.getElementById('endcard');
-  function ended(on) { // the week is over: the card offers the next page and the person behind it
-    if (!endEl || CLIP) return;
-    endEl.hidden = !on; var nw = document.querySelector('.now'); if (nw) nw.classList.toggle('ended', on);
-  }
-  var ticks = document.querySelectorAll('.now .ticks li');
-  var nowEl = document.querySelector('.now');
-  function show(s) {
-    if (capOn === s) return; capOn = s;
-    if (nowEl) nowEl.setAttribute('aria-live', tl && !tl.paused() && !done ? 'off' : 'polite');
-    var n = s.e ? STN[s.e.type] || 0 : 0;
-    [].forEach.call(ticks, function (li, i) { li.className = i + 1 === n ? 'on' : i + 1 < n ? 'past' : ''; });
-    whenEl.innerHTML = s.when + ' <span>Nov 2–8<i>, 2026</i> · sample</span>'; whatEl.textContent = (CLIP && s.short) || s.what;
-    if (!reduce && tl && !tl.paused()) gsap.fromTo(whatEl, { opacity: 0, y: 4 }, { opacity: 1, y: 0, duration: 0.15 });
-  }
-  function say(s) { return function () { show(s); }; }
-  function cap(s, t) { caps.push({ t: t === undefined ? tl.duration() : t, s: s }); return tl; }
-  function sync() { var t = tl.time() + 1e-4, c = caps[0]; caps.forEach(function (x) { if (x.t <= t) c = x; }); if (c) show(c.s); }
-  function move(k, d, at) { // returns the label where the camera settles
-    var dest = k ? fit(focusView(k)) : base;
-    tl.to(cam, { x: dest[0], y: dest[1], w: dest[2], h: dest[3], duration: d, ease: 'power3.inOut', onStart: function () { svg.style.willChange = 'transform'; }, onComplete: function () { svg.style.willChange = 'auto'; }, onReverseComplete: function () { svg.style.willChange = 'auto'; }, onUpdate: function () { focus = k; apply(dest); } }, at); // a layer only while moving, so text re-rasterises sharp at rest
-    if (lede && !phone && !(k && ledeHold)) tl.to(lede, { opacity: k ? 0 : 1, duration: d * 0.6, ease: 'power1.inOut' }, '<'); // the headline stays through the first two beats
-    return dest;
-  }
-  function hop(to, d, lift, at) {
-    tl.to(pos, { x: to[0], y: to[1], bz: to[2], duration: d, ease: 'power2.inOut', onUpdate: placeCard }, at)
-      .to(pos, { lift: lift, duration: d / 2, ease: 'power1.out', yoyo: true, repeat: 1, onUpdate: placeCard }, '<')
-      .to(pos, { lift: -0.05, duration: 0.06, ease: 'power1.out', onUpdate: placeCard })
-      .to(pos, { lift: 0, duration: 0.06, ease: 'power1.in', onUpdate: placeCard });
-  }
-  function land(spot, label, redact) {
-    tl.call(function () { chip(label, redact); })
-      .set(pos, { x: spot[0], y: spot[1], bz: spot[2], lift: 0.6, onComplete: placeCard }, '<')
-      .to(pos, { lift: 0, duration: 0.45, ease: 'power2.out', onUpdate: placeCard })
-      .to(el('fx-card'), { opacity: 1, duration: 0.3, onUpdate: placeCard }, '<');
-  }
-  function type(from, to, d) {
-    var k = 0; while (k < from.length && from[k] === to[k]) k++; // keep what both share, retype the rest
-    var head = to.slice(0, k), extra = to.slice(k), n = { i: 0 };
-    tl.to(n, { i: extra.length, duration: d, ease: 'steps(' + Math.min(6, extra.length) + ')', onUpdate: function () { chip(head + extra.slice(0, Math.round(n.i))); } });
-  }
-  function flip(outEl, inEl, center) {
-    var o = center[0].toFixed(1) + ' ' + center[1].toFixed(1);
-    tl.to(outEl, { scaleY: 0, duration: 0.16, ease: 'power2.in', svgOrigin: o })
-      .set(outEl, { opacity: 0 })
-      .fromTo(inEl, { scaleY: 0, opacity: 1 }, { immediateRender: false, scaleY: 1, duration: 0.2, ease: 'power2.out', svgOrigin: o });
-  }
-  var LB = {}; // label times, kept by hand: HyperFrames wraps the timeline and hides its own labels
-  function lab(n) { LB[n] = tl.duration(); tl.addLabel(n); return tl; }
-  function build() {
-    LB = {}; ledeHold = true;
-    if (tl) tl.kill();
-    done = false; ended(false); focus = null; rest(base);
-    caps = []; capOn = null;
-    tl = gsap.timeline({ paused: true, onUpdate: function () { sync(); armSync(); idle(); placeTags(); }, onComplete: function () { done = true; btn('replay'); ended(true); } });
-    var c3 = FLOOR.centers['C-3'], c6 = FLOOR.centers['C-6'];
-    // the week opens before any of its events: No. 3 still open, No. 6 not yet on the wall, no memo on any desk
-    if (lede) tl.set(lede, { opacity: 1 }, 0);
-    tl.set(el('fl-c-C-3-pre'), { opacity: 1, scaleY: 1, svgOrigin: c3[0] + ' ' + c3[1] }, 0)
-      .set(el('fl-c-C-3'), { scaleY: 0, svgOrigin: c3[0] + ' ' + c3[1] }, 0)
-      .set(el('fl-c-C-6'), { scaleY: 0, svgOrigin: c6[0] + ' ' + c6[1] }, 0)
-      .set([el('fl-memo-risk'), el('fl-memo-sidd'), el('fx-card'), el('fx-dissent'), el('fx-ink'), el('fl-veto-new')], { opacity: 0 }, 0)
-      .set(el('fx-inner'), { scaleY: 1, rotation: 0, transformOrigin: '50% 50%' }, 0)
-      .set(el('fx-chip'), { opacity: 1 }, 0).set([el('fx-flecks'), el('fx-ring'), el('fl-m3-ring')], { opacity: 0 }, 0).set(grip, { v: 0 }, 0).set(chipAt, { x: -10, y: -18 }, 0).set([el('fl-rail'), el('fl-sglass')], { opacity: 1 }, 0)
-      .set(el('fx-strike'), { attr: { 'stroke-dashoffset': strikeLen } }, 0)
-      .set(el('fl-stamp'), { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 }, 0)
-      
-      .to({}, { duration: 1.3 }); // a short look at the wide shot, headline up, before the first move
-    cap(intro, 0);
+  function flip(c) { var o = document.createElement('canvas'), x = o.getContext('2d'); o.width = c.width; o.height = c.height; x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(c, 0, 0); return o; }
+  var sit = {}, go = {};
+  KEYS.forEach(function (k) {
+    sit[k] = [{}, { type: 1 }, { type: 2 }, { blink: 1 }, { nod: 1 }].map(function (f) { return PEOPLE.sprite(k, f); });
+    go[k] = [0, 1].map(function (b) { var f = [0, 1, 2, 3, 'stand'].map(function (n) { return PEOPLE.walker(k, n, b); }); return [f, f.map(flip)]; });
+  });
 
-    beats.forEach(function (s, i) {
-      var t = s.e.type, r = s.r;
-      lab('s' + i);
-      if (t === 'row.closed') { // the loss: settle, a beat of stillness, the flip, the longest hold
-        move('record', 0.8); cap(s).to({}, { duration: 0.15 });
-        flip(el('fl-c-' + r.id + '-pre'), el('fl-c-' + r.id), FLOOR.centers[r.id]);
-        tl.to({}, { duration: 0.8 });
-      } else if (t === 'chain.dropped') { // the veto: tight on the risk desk, an ink strike, into the stack
-        move('veto', 0.8); cap(s);
-        land(SPOT.risk, '', true);
-        tl.to(el('fx-strike'), { attr: { 'stroke-dashoffset': 0 }, duration: 0.22, ease: 'power2.out' }).call(function () { chip('VETOED'); }).to({}, { duration: 0.3 });
-        hop(TRAY, 0.45, 0.5);
-        tl.to(el('fx-card'), { opacity: 0, duration: 0.2, onUpdate: placeCard }).to(el('fl-veto-new'), { opacity: 1, duration: 0.2 }, '<').to({}, { duration: 0.1 });
-        tl.set(el('fx-strike'), { attr: { 'stroke-dashoffset': strikeLen } });
-      } else if (t === 'memo.drafted') { // analyst, forward and risk play as one shot of the two desks
-        ledeHold = false;
-        move('desks', 0.8); cap(s);
-        land(SPOT.analyst, r.ticker); tl.to({}, { duration: 0.6 }); // the first model seat gets a beat a reader can see
-      } else if (t === 'memo.forwarded') {
-        cap(s); hop(SPOT.risk, 0.7, 1.2);
-      } else if (t === 'risk.reviewed') {
-        cap(s).fromTo(el('fx-dissent'), { opacity: 0, y: 3 }, { immediateRender: false, opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' });
-        type(r.ticker, r.ticker + ' · dissent', 0.3); tl.to({}, { duration: 0.4 });
-      } else if (t === 'decision.made') { // the card leads; the camera lands just after it
-        lab('c' + i); hop(SPOT.committee, 0.7, 1.6, 'c' + i); move('committee', 0.8, 'c' + i + '+=0.1');
-        tl.fromTo(el('fl-m3-ring'), { opacity: 0 }, { immediateRender: false, keyframes: [{ opacity: 1, duration: 0.2 }, { opacity: 0.35, duration: 0.3 }, { opacity: 0, duration: 0.2 }] }, 'c' + i + '+=0.4');
-        cap(s); type(r.ticker + ' · dissent', r.ticker + ' · ' + r.direction.toUpperCase() + ' · ' + r.months + 'M', 0.3); tl.to({}, { duration: 0.4 });
-      } else if (t === 'approval.stamped') { // the one physical beat in the piece
-        lab('c' + i); hop(SPOT.sidd, 0.7, 1.8, 'c' + i); var dest = move('sidd', 0.8, 'c' + i + '+=0.1');
-        var st = P.apply(null, SPOT.stamp), cp = P(SPOT.sidd[0], SPOT.sidd[1], SPOT.sidd[2] + 0.04), dx = cp[0] - st[0], dy = cp[1] - st[1];
-        var push = [dest[0] + dest[2] * 0.015, dest[1] + dest[3] * 0.015, dest[2] * 0.97, dest[3] * 0.97], a = 3 * dest[2] / cw;
-        var px = dest[2] / cw, rail = [el('fl-rail'), el('fl-sglass')]; // one screen pixel, in scene units at this framing
-        tl.to(rail, { opacity: 0.15, duration: 0.3 }, 'c' + i + '+=0.4'); // the railing steps back for the beat
-        tl.to(chipAt, { x: phone ? -22 : -44, y: -30, duration: 0.3, ease: 'power2.inOut', onUpdate: function () { apply(cur()); } }, 'c' + i + '+=0.5'); // the call stays readable under his arm
-        tl.to(grip, { v: 1, duration: 0.25, ease: 'power2.inOut' }); // his hand goes to the stamp first; from here the stamp moves only in his hand
-        lab('t0'); LB.hit = LB.t0 + 0.44;
-        tl.to(el('fx-chip'), { opacity: 0, duration: 0.15 }, 't0')
-          .to(el('fl-stamp'), { x: dx, y: dy - 8 * px, rotation: -4, transformOrigin: '50% 100%', duration: 0.3, ease: 'power2.inOut' }, 't0')
-          .to(cam, { x: push[0], y: push[1], w: push[2], h: push[3], duration: 0.44, ease: 'sine.inOut', onUpdate: function () { apply(push); } }, 't0')
-          .to(el('fl-stamp'), { y: dy, rotation: 0, duration: 0.09, ease: 'power4.in', transformOrigin: '50% 100%' }, 't0+=0.35')
-          .addLabel('hit', 't0+=0.44')
-          .to(el('fl-stamp'), { keyframes: [{ scaleX: 1.08, scaleY: 0.85, duration: 0.066 }, { scaleX: 1, scaleY: 1, duration: 0.12, ease: 'back.out(3)' }], transformOrigin: '50% 100%' }, 'hit')
-          .to(pos, { keyframes: [{ lift: -0.08, duration: 0.05 }, { lift: 0, duration: 0.07 }], onUpdate: placeCard }, 'hit')
-          .fromTo(el('fx-inner'), { scaleY: 0.96, x: 0 }, { immediateRender: false, keyframes: [{ scaleY: 1, x: 2 * px, duration: 0.04 }, { x: -2 * px, duration: 0.04 }, { x: 0, duration: 0.04 }], transformOrigin: '50% 50%' }, 'hit') // the paper flexes and shivers
-          .to(cam, { keyframes: [{ y: push[1] - a, duration: 0.035 }, { y: push[1] + a / 2, duration: 0.035 }, { y: push[1] - a / 4, duration: 0.035 }, { y: push[1], duration: 0.035 }], ease: 'none', onUpdate: function () { apply(push); } }, 'hit')
-          .fromTo(el('fx-ink'), { opacity: 1, scale: 1.15, transformOrigin: '50% 50%' }, { immediateRender: false, opacity: 1, scale: 1, duration: 0.15, ease: 'power2.out', transformOrigin: '50% 50%' }, 'hit')
-          .fromTo(el('fx-flecks'), { opacity: 0.9 }, { immediateRender: false, opacity: 0, duration: 0.5, ease: 'power1.in' }, 'hit')
-          .fromTo(el('fx-ring'), { opacity: 0.7, scale: 1, transformOrigin: '50% 50%' }, { immediateRender: false, opacity: 0, scale: 1.25, duration: 0.3, ease: 'power2.out', transformOrigin: '50% 50%' }, 'hit')
-          .to(el('fl-stamp'), { y: dy - 14 * px, duration: 0.22, ease: 'power2.out' }, 'hit+=0.3')
-          .to(el('fl-stamp'), { x: 0, y: 0, duration: 0.25, ease: 'power2.inOut' })
-          .to(grip, { v: 0, duration: 0.2, ease: 'power2.inOut' })
-          .to(el('fx-chip'), { opacity: 1, duration: 0.2 }, 'hit+=0.35')
-          .to(rail, { opacity: 1, duration: 0.25 }, '<')
-          .to({}, { duration: 0.1 });
-        cap(s, LB.t0); // the caption names the signature as the stamp lifts
-      } else if (t === 'row.published') { // the same card lands on the wall and turns into the record
-        var slot = FLOOR.slots[r.id];
-        tl.to(chipAt, { x: -10, y: -18, duration: 0.2, onUpdate: function () { apply(cur()); } });
-        lab('c' + i); hop(slot, 0.7, 1.0, 'c' + i); move('record', 0.8, 'c' + i + '+=0.1');
-        cap(s);
-        tl.to(el('fx-chip'), { opacity: 0, duration: 0.15 }).to(el('fx-inner'), { rotation: -60, duration: 0.2, ease: 'power2.out', transformOrigin: '50% 50%' }) // floor plane to wall plane: a -60° turn in this projection
-          .to(el('fx-inner'), { scaleY: 0, duration: 0.16, ease: 'power2.in', transformOrigin: '50% 50%' }).set(el('fx-card'), { opacity: 0, onComplete: placeCard })
-          .fromTo(el('fl-c-' + r.id), { scaleY: 0 }, { immediateRender: false, scaleY: 1, duration: 0.2, ease: 'power2.out', svgOrigin: FLOOR.centers[r.id][0] + ' ' + FLOOR.centers[r.id][1] });
-        tl.to({}, { duration: 0.6 });
+  // where someone is at time t: null when seated
+  function whereIs(k, t) {
+    var legs = LEGS.filter(function (l) { return l.who === k; }), i, l, prev = null;
+    for (i = 0; i < legs.length; i++) { if (legs[i].t <= t) prev = legs[i]; }
+    if (!prev || (t >= prev.end && prev.back)) return null;
+    l = prev.r; var d = Math.min(l.total, (t - prev.t) * SPEED), n = 1; while (n < l.len.length - 1 && d > l.len[n]) n++;
+    var A = l.pts[n - 1], B = l.pts[n], u = (d - l.len[n - 1]) / (l.len[n] - l.len[n - 1] || 1), moving = t < prev.end;
+    var dx = B[0] - A[0], dy = B[1] - A[1], away = Math.abs(dx) > Math.abs(dy) ? dx < 0 : dy < 0, mirror = Math.abs(dx) > Math.abs(dy);
+    if (!moving && k !== 'pm') { away = 0; mirror = k !== 'risk'; } // handing it over: turn to the desk
+    return { p: [A[0] + dx * u, A[1] + dy * u, A[2] + (B[2] - A[2]) * u], f: moving ? Math.floor(d / 6) % 4 : 4, away: +away, mirror: +mirror, memo: moving && prev.memo, mark: prev.mark };
+  }
+
+  // ---------- lettering for the walls and the ticker: 7 pixels tall, sheared to the wall ----------
+  var FONT = {}; ('A:01101001100111111001100110010000|B:1110100110011110100110011110|C:0110100110001000100010010110|D:1110100110011001100110011110|E:1111100010001110100010001111|F:1111100010001110100010001000|G:0110100110001011100110010110|H:1001100110011111100110011001|I:1111111|K:1001101011001000110010101001|L:1000100010001000100010001111|N:1001110111011011101110011001|O:0110100110011001100110010110|P:1110100110011110100010001000|R:1110100110011110110010101001|S:0111100010000110000100011110|U:1001100110011001100110010110|Y:1001100110010111000100010110|' +
+    '0:0110100110011001100110010110|1:010110010010010010111|2:0110100100010010010010001111|3:1110000100010110000100011110|4:0010011010101010111100100010|5:1111100011100001000110010110|6:0110100010001110100110010110|7:1111000100010010001001000100|8:0110100110010110100110010110|9:0110100110010111000100010110|::0010100').split('|').forEach(function (s) { var bits = s.slice(2); FONT[s[0]] = { w: Math.floor(bits.length / 7), b: bits }; });
+  FONT.T = { w: 5, b: '11111001000010000100001000010000100' }; FONT.M = { w: 5, b: '10001110111010110101100011000110001' }; FONT.V = { w: 5, b: '10001100011000101010010100010000100' }; FONT.W = { w: 5, b: '10001100011000110101101011101110001' };
+  FONT[' '] = { w: 2, b: '00000000000000' };
+  function width(text) { return text.split('').reduce(function (n, c) { return n + FONT[c].w + 1; }, -1); }
+  function letter(o, text, size, col, dir, from, to) { // dir -1 climbs to the right (the left wall), 1 falls to the right (the mezzanine edge)
+    var n = 0; a.fillStyle = col;
+    text.split('').forEach(function (ch) {
+      var f = FONT[ch];
+      for (var i = 0; i < f.b.length; i++) if (f.b[i] === '1') for (var c = 0; c < size; c++) {
+        var x = (n + i % f.w) * size + c + (from || 0); if (to && (x < 0 || x >= to)) continue;
+        a.fillRect(o[0] + x, o[1] + Math.round(x * 0.577 * dir) + Math.floor(i / f.w) * size, 1, size);
       }
-      lab('e' + i);
-    });
-    move(null, 0.9); cap(outro); tl.call(function () { focus = null; placeTags(); }).to({}, { duration: 0.3 });
-    caps.sort(function (a, b) { return a.t - b.t; });
-  }
-  build();
-
-  // ---------- controls ----------
-  var at = -1;
-  if (CLIP) { // the launch cut: a cold open on the signature, the week at speed, an end card. It replays the same timeline in segments.
-    var B = {}; beats.forEach(function (b, i) { B[b.e.type] = i; });
-    var seg = function (from, to, speed) { cut.set(tl, { time: from }).to(tl, { time: to, duration: (to - from) / speed, ease: 'none' }); };
-    var ov = function (id) { return document.getElementById(id); };
-    var cut = gsap.timeline({ paused: true });
-    cut.set(ov('end'), { opacity: 0 }, 0).set(ov('cold1'), { opacity: 1 }, 0).set(document.querySelector('.now'), { opacity: 0 }, 0);
-    seg(LB.hit - 0.75, LB.hit + 0.7, 1);
-    cut.to(ov('cold1'), { opacity: 0, duration: 0.3 }, 1.25).to(document.querySelector('.now'), { opacity: 1, duration: 0.2 }, 1.45);
-    seg(LB.s0 - 0.6, LB['e' + B['row.closed']] - 0.4, 1.3);
-    seg(LB['s' + B['chain.dropped']], LB['e' + B['chain.dropped']] - 0.3, 1.3);
-    seg(LB['s' + B['memo.drafted']], LB['e' + B['risk.reviewed']] - 0.2, 1.35);
-    seg(LB['s' + B['decision.made']], LB['e' + B['decision.made']] - 0.4, 1.3);
-    seg(LB['s' + B['approval.stamped']], LB['e' + B['approval.stamped']] - 0.3, 1.15);
-    seg(LB['s' + B['row.published']], LB['e' + B['row.published']] - 0.2, 1.2);
-    cut.to(document.querySelector('.now'), { opacity: 0, duration: 0.2 }).to(ov('end'), { opacity: 1, duration: 0.3 }, '<').to({}, { duration: 1.6 });
-    window.__timelines = window.__timelines || {}; window.__timelines[CLIP] = cut;
-    window.HLR_CUT = cut.duration();
-  } else if (reduce) {
-    pp.hidden = true; nx.hidden = false;
-    document.getElementById('stepsbox').open = true;
-    tl.progress(1); rest(base); focus = null; placeTags();
-    say({ when: 'Motion off', what: 'Motion is off. Use Next step, or read the week as a list below.' })();
-    ended(true); // nothing to wait for: the way on is there from the start
-    nx.addEventListener('click', function () { at = (at + 1) % beats.length; tl.seek(LB['e' + at] - 0.02, false); nx.textContent = 'Next step (' + (at + 2 > beats.length ? 1 : at + 2) + ' of ' + beats.length + ')'; });
-  } else {
-    tl.play();
-    pp.addEventListener('click', function () {
-      if (done) { build(); tl.play(); btn('pause'); return; }
-      var p = !tl.paused(); tl.paused(p); // Pause stops all motion: the camera lives inside this timeline
-      btn(p ? 'play' : 'pause');
+      n += f.w + 1;
     });
   }
 
-  function rebuild(redraw) {
-    var t = tl.time(), wasPaused = tl.paused() || done;
-    if (redraw) { draw(); buildFx(); lift(); }
-    measure(); build(); tl.seek(t, false);
-    if (reduce) ended(true);
-    else if (t >= tl.duration() - 1e-3) { done = true; btn('replay'); ended(true); }
-    if (!wasPaused && !reduce) tl.play();
+  // ---------- clocks ----------
+  function clock(zone) {
+    var o = {}; new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).forEach(function (p) { o[p.type] = p.value; });
+    var h = +o.hour % 24; return { h: h, face: (h % 12 || 12) + ':' + o.minute, half: h < 12 ? 'AM' : 'PM' };
   }
-  var rz;
-  addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { rebuild(false); }, 150); });
-  if (window.ResizeObserver) { // a tab opened in the background lays out at 0 first; a height change (the end card) re-frames too
-    var seen = cw + 'x' + ch;
-    new ResizeObserver(function () { var r = art.getBoundingClientRect(), z = r.width + 'x' + r.height; if (r.width && z !== seen) { seen = z; clearTimeout(rz); rz = setTimeout(function () { rebuild(false); }, 150); } }).observe(art);
-    var ro2 = new ResizeObserver(function () { readBoxes(); }); [lede, nowNode].forEach(function (n) { if (n) ro2.observe(n); });
+  var you, sidd;
+  function tick() {
+    you = clock(); sidd = clock(home.zone);
+    $('t-you').textContent = you.face + ' ' + you.half; $('t-sidd').textContent = sidd.face + ' ' + sidd.half; $('town').textContent = home.city;
   }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
-  if (mq.addEventListener) mq.addEventListener('change', function () { rebuild(true); }); else if (mq.addListener) mq.addListener(function () { rebuild(true); });
-  window.HLR = { get tl() { return tl; }, pause: function () { // a seat card opened: stop the replay where it is. Closing the card never resumes it; the play control does.
-    if (!tl || CLIP || reduce || done || tl.paused()) return;
-    tl.paused(true); btn('play');
-  }, get labels() { return LB; }, beats: beats, steps: all };
+  function siddIn() { return sidd.h >= AWAKE[0] && sidd.h < AWAKE[1]; }
+  // Sidd's phone tells one small service which big city it's in. No answer, or Sidd's at home: Los Angeles.
+  function follow() {
+    if (!window.fetch || !window.AbortController) return;
+    var c = new AbortController(); setTimeout(function () { c.abort(); }, 3000);
+    fetch(WHERE, { signal: c.signal }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
+      if (!d.tz || !d.city || d.home) return;
+      new Intl.DateTimeFormat('en-US', { timeZone: d.tz }); home = { zone: d.tz, city: d.city }; tick(); draw();
+    }).catch(function () {});
+  }
+
+  // ---------- the light ----------
+  var layers = {}, sky = root.dataset.sky, NAMES = ['back', 'mid', 'seats', 'front'];
+  function load(t) {
+    if (layers[t]) return;
+    layers[t] = NAMES.map(function (l) { var i = new Image(); i.onload = function () { i.ok = 1; draw(); }; i.onerror = function () { delete layers[t]; }; /* so the next switch tries again */ i.src = 'assets/office/' + l + '-' + t + '.png?v=' + V; return i; });
+  }
+  function setSky(t) {
+    sky = root.dataset.sky = t; load(t); backdrop(); draw();
+    $('lights').textContent = t === 'night' ? 'See it by day' : 'See it at night';
+  }
+
+  // ---------- drawing ----------
+  var now = 0, last = '', open = '', hover = '', cam = null, zoomAt = 2.2, buttons = {};
+  function pool(p, r) { // a solid middle and a dithered edge, like the lamps in the drawing
+    a.fillStyle = 'rgba(255,190,98,.3)';
+    for (var y = -r; y <= r; y++) { var w = Math.round(Math.sqrt(r * r - y * y) * 1.75), m = Math.abs(y) < r * 0.68 ? Math.round(Math.sqrt(r * r * 0.4624 - y * y) * 1.75) : 0; if (m) a.fillRect(p[0] - m, p[1] + y, m * 2, 1); for (var x = -w; x < w; x++) if ((x < -m || x >= m) && (x + y) & 1) a.fillRect(p[0] + x, p[1] + y, 1, 1); }
+  }
+  // the market wall: made-up shapes that keep moving, no real prices
+  function chart(x, i, j, w, h, col) { var o = at(x, 7.22, 1.95); a.fillStyle = col; for (var c = 0; c < w; c++) a.fillRect(o[0] + 2 + i + c, o[1] - j - h + Math.round((2 + i + c) * 0.577), 1, h); }
+  function noise(n) { var v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); }
+  function market() {
+    var t = Math.floor(now / 1.6), i, lvl = function (n) { return 6 + Math.round(3 * Math.sin(n * 0.55) + 4 * noise(n) - 2); /* the floor above hides anything over 14 */ };
+    for (i = 0; i < 11; i++) { var A = lvl(t + i), B = lvl(t + i + 1), up = B >= A, col = up ? '#4FE08A' : '#FF5B47', lo = Math.min(A, B); chart(9.7, i * 4 + 1, Math.max(0, lo - 2), 1, Math.abs(B - A) + 4, col); chart(9.7, i * 4, lo, 3, Math.abs(B - A) + 1, col); }
+    for (i = 0; i < 4; i++) chart(15.3, 0, 1 + i * 4, 44, 1, '#25305C');
+    for (i = 0; i < 22; i++) { var v = lvl(t * 0.5 + i * 0.6), n = lvl(t * 0.5 + (i + 1) * 0.6); chart(15.3, i * 2, Math.min(v, n), 2, Math.abs(n - v) + 1, '#79F0DC'); }
+    for (i = 0; i < 9; i++) chart(20.9, i * 5, 0, 3, 3 + Math.round(10 * noise(i * 7 + Math.floor((t + i) / 4))), i % 3 === 2 ? '#FFD27A' : '#5C93F0');
+  }
+  function memo(x, y, mark) {
+    a.fillStyle = '#14213D'; a.fillRect(x - 1, y - 1, 9, 11); a.fillStyle = '#FFFDF5'; a.fillRect(x, y, 7, 9);
+    a.fillStyle = '#9AA6B8'; a.fillRect(x + 1, y + 2, 5, 1); a.fillRect(x + 1, y + 4, 5, 1);
+    if (mark) { a.fillStyle = mark; a.fillRect(x + 1, y + 2, 5, 5); }
+  }
+  function seated(k, i, on) {
+    var busy = on.indexOf(k) >= 0, beat = Math.floor(now * (busy ? 7 : 1.6) + i * 1.7), f = busy ? 1 + beat % 2 : (beat % 9 === 0 ? 4 : 0), p = WHO[k].p, q = at(p[0], p[1], p[2] + 0.75);
+    if (!busy && (now + i * 1.31) % 4.3 < 0.14) f = 3;
+    figure(sit[k][f], q[0] - 10, q[1] - 27, k);
+  }
+  function figure(c, x, y, k) {
+    if (k === hover || k === open) { // a one-pixel outline round whoever is picked
+      [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { a.drawImage(glow(k, c), x + d[0], y + d[1]); });
+    }
+    a.drawImage(c, x, y);
+  }
+  var lit = new Map();
+  function glow(k, c) { if (!lit.has(c)) { var o = document.createElement('canvas'), x = o.getContext('2d'); o.width = c.width; o.height = c.height; x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#FFD27A'; x.fillRect(0, 0, o.width, o.height); lit.set(c, o); } return lit.get(c); }
+  function walking(k, w) {
+    var q = at.apply(null, w.p), x = q[0] - 9, y = q[1] - 36;
+    if (w.memo && w.away) memo(w.mirror ? x - 1 : x + 11, y + 15, w.mark);
+    figure(go[k][w.away][w.mirror][w.f], x, y, k);
+    if (w.memo && !w.away) memo(w.mirror ? x + 12 : x - 1, y + 15, w.mark);
+  }
+  // which gap between the layers a walker belongs in: behind the first desks, in the aisle, or in front of the second row's chairs
+  function depth(p) { return p[2] > 0 || p[1] < 9 || p[1] < 12.1 || (p[0] > 26.1 && p[0] < 30.6 && p[1] < 14.5) ? 0 : p[1] < 15.6 && p[0] < 31 ? 1 : 2; }
+
+  function draw() {
+    var L = layers[sky]; if (!L || !L.every(function (i) { return i.ok; })) return;
+    var t = now % LOOP, st = STEPS.filter(function (s) { return t >= s.t0; }).pop(), on = st.on || [], here = siddIn(), out = {}, i;
+    KEYS.forEach(function (k) { out[k] = whereIs(k, t); });
+    a.clearRect(0, 0, BOX.w, BOX.h); a.drawImage(L[0], 0, 0);
+    market();
+    // the sign, the clocks, the ticker, and the light on the tower outside
+    var s1 = 'INVESTMENT', s2 = 'COMMITTEE'; letter(at(0.05, 23.15, 9.6), s1, 1, '#FFD27A', -1); letter(at(0.05, 23.15, 8.6), s2, 1, '#FFD27A', -1);
+    [[you, 'YOU', 10.5], [sidd, 'SIDD', 6.9]].forEach(function (c) { letter(at(0.05, 16.2, c[2]), c[1], 1, '#8FB0EA', -1); letter(at(0.05, 16.2, c[2] - 0.95), c[0].face, 2, '#FFD27A', -1); letter(at(0.05, 11.6, c[2]), c[0].half, 1, '#8FB0EA', -1); });
+    var tape = KEYS.map(function (k) { var act = on.indexOf(k) >= 0, w = out[k]; if (k === 'sidd' && !here) act = false; return [WHO[k].tag.toUpperCase().replace('PORTFOLIO MANAGER', 'PM') + (w ? (w.f < 4 ? ' WALKING' : ' WAITING') : k === 'sidd' && !here ? ' OUT' : act ? ' WORKING' : ' READY'), act ? '#FFC24D' : w ? '#79E0CF' : '#7E8BC4']; });
+    var full = tape.reduce(function (n, x) { return n + width(x[0]) + 14; }, 0), x0 = -Math.floor(now * 16) % full, o = at(0.2, 9, MZ - 0.17);
+    for (var rep = 0; rep < 2; rep++) tape.forEach(function (x) { var w = width(x[0]); if (x0 < 288 && x0 + w > 0) letter(o, x[0], 1, x[1], 1, x0, 288); x0 += w + 14; });
+    if (sky !== 'day' && now % 2.2 < 1.1) { var b = at.apply(null, BEACON); a.fillStyle = '#FF4B3E'; a.fillRect(b[0] - 1, b[1] - 1, 2, 2); }
+    // whoever has the case gets the light
+    if (sky !== 'day') on.forEach(function (k) { if (k === 'sidd' && !here) return; var p = WHO[k].p, q = at(p[0] + 0.6, p[1] + 1.8, p[2]); pool(q, on.length > 1 ? 12 : 21); });
+    // people and layers, far to near
+    var order = function (keys, d) { keys.filter(function (k) { return out[k] && depth(out[k].p) === d; }).sort(function (m, n) { return out[m].p[0] + out[m].p[1] - out[n].p[0] - out[n].p[1]; }).forEach(function (k) { walking(k, out[k]); }); };
+    var sitting = function (keys) { keys.forEach(function (k) { if (!out[k] && (k !== 'sidd' || here)) seated(k, KEYS.indexOf(k), on); }); };
+    sitting(['pm', 'sidd', 'value', 'growth', 'fundamentals', 'risk']); order(KEYS, 0); a.drawImage(L[1], 0, 0);
+    order(KEYS, 1); a.drawImage(L[2], 0, 0); sitting(ROW2); order(KEYS, 2); a.drawImage(L[3], 0, 0);
+    if (st.stage === 4 && st.on) for (var u = 0; u < 1; u += 0.05) for (var v = 0; v < 1; v += 0.05) { // the signed-off memo, flat on Sidd's desk
+      var dq = at(38.5 + u * 1.2, 3.5 + v * 1.3, MZ + 1.5), seal = u > 0.45 && u < 0.85 && v > 0.45 && v < 0.85; a.fillStyle = seal ? '#2F8A50' : (v > 0.15 && v < 0.24 || v > 0.33 && v < 0.4) && u > 0.12 && u < 0.88 ? '#9AA6B8' : '#FFFDF5'; a.fillRect(dq[0], dq[1], 1, 1);
+    }
+    // failed or passed, over the reviewer's room
+    var verdict = st.cap.indexOf('fails') > 0 && t - st.t0 < 2.2 ? ['SENT BACK', '#D9402F'] : st.cap.indexOf('passes') > 0 && t - st.t0 > 0.6 ? ['PASSED', '#2F8A50'] : null;
+    if (verdict) { var vq = at(39.3, 15.5, 4.6), vw = width(verdict[0]); a.fillStyle = '#FFFDF5'; a.fillRect(vq[0] - vw / 2 - 6, vq[1] - 14, vw + 12, 17); a.fillStyle = verdict[1]; a.fillRect(vq[0] - vw / 2 - 5, vq[1] - 13, vw + 10, 15); flatText(verdict[0], Math.round(vq[0] - vw / 2), vq[1] - 9, '#FFFFFF'); }
+
+    // ---------- to the screen ----------
+    var spot = function (k) { var p = out[k] ? out[k].p : WHO[k].p, q = at.apply(null, p); return [q[0], q[1] - (out[k] ? 20 : 22)]; };
+    var lead = open || st.follow || on[0], focus = on.length > 1 && !open ? at(17, 13, 1) : spot(lead);
+    var w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1; if (!w) return;
+    var fit = w / BOX.w, phone = h / w > 0.83, /* home.css gives phones a taller window */ css = fit, cx = 0, cy = 0, W, H, k2;
+    if (phone) { // the whole building first, then a closer look that follows the case
+      var close = Math.round(1.3 * dpr) / dpr, want = open || (zoomAt <= 0 && !still) ? close : fit; if (!cam) cam = { s: fit, x: BOX.w / 2, y: BOX.h / 2 };
+      var ease = still ? 1 : 0.07; cam.s += (want - cam.s) * ease; if (Math.abs(cam.s - want) < 0.004) cam.s = want; css = cam.s;
+      var vw = w / css, vh = h / css, lim = function (v, half, size) { return half * 2 >= size ? size / 2 : Math.max(half, Math.min(size - half, v)); };
+      cam.x += (lim(want === fit ? BOX.w / 2 : focus[0], w / want / 2, BOX.w) - cam.x) * ease; cam.y += (lim(want === fit ? BOX.h / 2 : focus[1], h / want / 2, BOX.h) - cam.y) * ease;
+      cx = lim(cam.x, vw / 2, BOX.w) - vw / 2; cy = lim(cam.y, vh / 2, BOX.h) - vh / 2; W = Math.round(w * dpr); H = Math.round(h * dpr); k2 = css * dpr;
+    } else { k2 = Math.max(1, Math.ceil(css * dpr - 0.02)); W = BOX.w * k2; H = BOX.h * k2; }
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); g.drawImage(art, Math.round(-cx * k2), Math.round(-cy * k2), Math.round(BOX.w * k2), Math.round(BOX.h * k2));
+
+    // the name over whoever has the case, a button over everyone, and the line that says what is happening
+    var toView = function (q) { return [(q[0] - cx) * css, (q[1] - cy) * css]; };
+    KEYS.forEach(function (k) {
+      var b = buttons[k], q = toView(spot(k)), off = q[0] < 6 || q[0] > w - 6 || q[1] < 6 || q[1] > h - 6;
+      b.style.transform = 'translate(' + Math.round(q[0] - 22) + 'px,' + Math.round(q[1] - 22) + 'px)'; b.style.visibility = off ? 'hidden' : '';
+    });
+    var tag = $('tag'), named = hover || open || (on.length === 1 ? on[0] : st.follow && st.stage !== 1 ? st.follow : ''), label = named ? WHO[named].tag : '';
+    if (label && named === 'sidd' && !here) label = hover || open ? 'Sidd (away)' : ''; if (verdict && named !== hover && named !== open) label = '';
+    if (tag.textContent !== label) tag.textContent = label;
+    if (label) { var q = toView(spot(named)), half = tag.offsetWidth / 2; tag.style.transform = 'translate(' + Math.round(Math.max(4, Math.min(w - 2 * half - 4, q[0] - half))) + 'px,' + Math.round(Math.max(2, q[1] - 17 * css - tag.offsetHeight - 6)) + 'px)'; }
+    var cap = st.away && !here ? st.away : st.cap;
+    if (cap !== last) { $('cap').textContent = cap; last = cap; stages.forEach(function (b, n) { if (n === st.stage) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); }
+  }
+  function flatText(text, x, y, col) { a.fillStyle = col; text.split('').forEach(function (ch) { var f = FONT[ch]; for (var i = 0; i < f.b.length; i++) if (f.b[i] === '1') a.fillRect(x + i % f.w, y + Math.floor(i / f.w), 1, 1); x += f.w + 1; }); }
+
+  // ---------- the sky behind the page, with the city at its foot ----------
+  function backdrop() {
+    var c = $('sky'), PX = 3, w = Math.ceil(root.clientWidth / PX), h = Math.ceil(c.clientHeight / PX), s = c.getContext('2d'), r = 11, css = getComputedStyle(root), n, x;
+    var v = function (name) { return css.getPropertyValue(name).trim(); }, rnd = function () { r = r * 16807 % 2147483647; return r / 2147483647; }, box = function (col, x, y, w, h) { s.fillStyle = col; s.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    for (n = 0; n < 9; n++) rnd();
+    c.width = w; c.height = h;
+    // stars and clouds keep clear of the words
+    var words = [].map.call(document.querySelectorAll('header p, h1, .say, #cap, .stages, .tools'), function (e) { var b = e.getBoundingClientRect(); return [b.left / PX - 3, (b.top + scrollY) / PX - 3, b.right / PX + 3, (b.bottom + scrollY) / PX + 3]; });
+    var clear = function (x, y, w, h) { return !words.some(function (b) { return x < b[2] && x + w > b[0] && y < b[3] && y + h > b[1]; }); };
+    // the glow on the horizon, in steps
+    var bands = v('--glow').split(' '), bh = 15; bands.forEach(function (col, i) { box(col, 0, h - bh * (bands.length - i) - 6, w, h); });
+    if (sky === 'night') for (n = 0; n < w * h / 900; n++) { x = rnd() * w; var y = rnd() * (h - 90), big = rnd() < 0.2; if (clear(x, y, 1, 1)) box(big ? '#C9CEF2' : '#4A5490', x, y, 1, 1); }
+    else for (n = 0; n < Math.max(4, w / 45); n++) { var cx = rnd() * w, cy = 14 + rnd() * (h - 120), cw = 22 + rnd() * 26; if (!clear(cx - 6, cy - 3, cw + 6, 9)) continue; box(v('--cloud'), cx, cy, cw, 4); box(v('--cloud'), cx + 5, cy - 3, cw * 0.5, 3); box(v('--cloud'), cx - 6, cy + 4, cw * 0.8, 2); }
+    [{ c: '--far', w: [9, 13], h: [26, 22], lit: 0.2, px: 3, py: 3, ww: 1, wh: 1, l: '--far-lit' }, { c: '--mid', w: [12, 14], h: [15, 27], lit: 0.34, px: 3, py: 4, ww: 1, wh: 2, l: '--mid-lit' }, { c: '--city', w: [14, 18], h: [5, 17], lit: 0.4, px: 4, py: 4, ww: 2, wh: 2, l: '--lamp' }].forEach(function (L, li) {
+      for (x = -Math.floor(rnd() * 8); x < w;) {
+        var bw = Math.round(L.w[0] + rnd() * L.w[1]), top = h - Math.round(L.h[0] + Math.pow(rnd(), 1.5) * L.h[1]), col = v(L.c), k = rnd();
+        box(col, x, top, bw, h);
+        if (k < 0.28) { box(col, x + 2, top - 3, bw - 4, 3); box(col, x + (bw >> 1), top - 10, 1, 8); if (li && sky !== 'day') box('#FF4B3E', x + (bw >> 1), top - 11, 1, 1); }
+        else if (k < 0.45) box(col, x, top - 4, bw >> 1, 4);
+        else if (k < 0.52 && li < 2) { box(col, x + 1, top - 2, bw - 2, 2); box(col, x + 3, top - 5, bw - 6, 3); box(col, x + 5, top - 8, bw - 10, 3); }
+        var hot = rnd() < 0.2 ? 1.6 : rnd() < 0.3 ? 0.2 : 1;
+        for (var wy = top + 3; wy < h - 2; wy += L.py) { var row = rnd() < 0.08 ? 0.95 : L.lit * hot; for (var wx = 2; wx < bw - L.ww; wx += L.px) if (rnd() < row) box(v(L.l), x + wx, wy, L.ww, L.wh); }
+        x += bw + (rnd() < 0.4 ? Math.round(rnd() * (3 + li * 7)) : 0);
+      }
+    });
+  }
+
+  // ---------- picking someone ----------
+  var panel = $('who');
+  function pick(k, from) {
+    if (!k || k === open) { shut(); return; }
+    if (open) buttons[open].setAttribute('aria-expanded', 'false');
+    open = k; buttons[k].setAttribute('aria-expanded', 'true');
+    $('who-name').textContent = WHO[k].name; $('who-runs').textContent = WHO[k].runs; $('who-does').textContent = WHO[k].does;
+    var f = $('who-face'); f.width = f.height = 40; f.getContext('2d').drawImage(PEOPLE.portrait(k), 0, 0);
+    panel.hidden = false; $('hint').style.visibility = 'hidden'; panel.dataset.from = from || ''; draw(); if (from === 'card') panel.focus({ preventScroll: true });
+  }
+  function shut() { if (!open) return; var b = buttons[open], had = panel.contains(document.activeElement); b.setAttribute('aria-expanded', 'false'); open = ''; panel.hidden = true; if (had) b.focus({ preventScroll: true }); draw(); }
+  KEYS.forEach(function (k) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'seat'; b.setAttribute('aria-label', WHO[k].name); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', 'who');
+    b.addEventListener('click', function () { pick(k); });
+    ['pointerenter', 'focus'].forEach(function (e) { b.addEventListener(e, function (ev) { if (ev.pointerType !== 'touch') { hover = k; draw(); } }); });
+    ['pointerleave', 'blur'].forEach(function (e) { b.addEventListener(e, function () { if (hover === k) { hover = ''; draw(); } }); });
+    buttons[k] = b; view.insertBefore(b, panel);
+  });
+  $('who-shut').addEventListener('click', shut);
+  addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
+  document.querySelectorAll('[data-find]').forEach(function (b) {
+    b.addEventListener('click', function () { if (open !== b.dataset.find) pick(b.dataset.find, 'card'); view.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' }); });
+  });
+
+  // ---------- run ----------
+  var calm = matchMedia('(prefers-reduced-motion: reduce)'), still = calm.matches, seen = true, prev = 0, stages = [].slice.call(document.querySelectorAll('[data-stage]'));
+  function frame(ts) {
+    var dt = Math.min(0.1, (ts - prev) / 1000 || 0); prev = ts;
+    if (!still && seen) { if (!open) { now += dt; zoomAt -= dt; } draw(); }
+    requestAnimationFrame(frame);
+  }
+  function setStill(v) { still = v; $('pause').textContent = v ? 'Play' : 'Pause'; draw(); }
+  $('pause').addEventListener('click', function () { shut(); setStill(!still); });
+  $('lights').addEventListener('click', function () { setSky(sky === 'night' ? 'day' : 'night'); });
+  stages.forEach(function (b, n) { b.addEventListener('click', function () { shut(); now = STAGE[n] + (still ? [0, 3.4, 5, 3, 3][n] : 0); draw(); }); });
+  document.querySelectorAll('canvas[data-who]').forEach(function (c) { c.width = c.height = 40; c.getContext('2d').drawImage(PEOPLE.portrait(c.dataset.who), 0, 0); });
+  new IntersectionObserver(function (e) { seen = e[0].isIntersecting; }).observe(cv);
+  var size = ''; new ResizeObserver(function () { var s = root.clientWidth + 'x' + $('sky').clientHeight; if (s !== size) { size = s; backdrop(); } cam = null; draw(); }).observe($('top'));
+  tick(); setInterval(function () { tick(); if (still) draw(); }, 5000); setSky(sky); setStill(still); follow(); requestAnimationFrame(frame);
+  addEventListener('load', function () { setTimeout(function () { load('night'); load('day'); }, 1200); });
+  window.OFFICE = { seek: function (t) { now = t; setStill(true); }, sky: setSky, pick: pick, steps: STEPS, loop: LOOP }; // for the preview-image script and checks
 })();
